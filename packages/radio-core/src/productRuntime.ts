@@ -13,6 +13,8 @@ export interface ProductNavTab {
 export interface ProductRuntime {
   productId: ProductId;
   displayName: string;
+  /** Silkscreen model title on the faceplate chassis. */
+  faceplateTitle: string;
   /** Prefix for localStorage / sessionStorage keys (memories, etc.). */
   storagePrefix: string;
   mesh: MeshConfig;

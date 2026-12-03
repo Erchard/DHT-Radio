@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   BANDS,
   BandId,
@@ -6,6 +6,41 @@ import {
   RadioMode,
   RemoteOperator,
 } from '@axycode/radio-types';
+
+interface SpectrumMarker {
+  freqKhz: number;
+  count: number;
+  operators: RemoteOperator[];
+  representative: RemoteOperator;
+  anyTx: boolean;
+}
+
+function groupSpectrumMarkers(operators: RemoteOperator[]): SpectrumMarker[] {
+  const groups: SpectrumMarker[] = [];
+  const sorted = [...operators].sort((a, b) => a.freqKhz - b.freqKhz);
+
+  for (const op of sorted) {
+    const existing = groups.find((g) => Math.abs(g.freqKhz - op.freqKhz) <= 2.5);
+    if (existing) {
+      existing.operators.push(op);
+      existing.count += 1;
+      existing.anyTx = existing.anyTx || op.transmitting;
+      if (op.transmitting && !existing.representative.transmitting) {
+        existing.representative = op;
+      }
+    } else {
+      groups.push({
+        freqKhz: op.freqKhz,
+        count: 1,
+        operators: [op],
+        representative: op,
+        anyTx: op.transmitting,
+      });
+    }
+  }
+
+  return groups;
+}
 
 interface VfdDisplayProps {
   powered: boolean;
@@ -46,7 +81,11 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
     Math.min(100, ((freqKhz - band.minKhz) / spanKhz) * 100)
   );
 
-  // Deduplicate operator signals along the band strip
+  const spectrumMarkers = useMemo(
+    () => groupSpectrumMarkers(operatorsInBand),
+    [operatorsInBand]
+  );
+
   const bandMinLabel = (band.minKhz / 1000).toFixed(2);
   const bandMidLabel = ((band.minKhz + spanKhz / 2) / 1000).toFixed(2);
   const bandMaxLabel = (band.maxKhz / 1000).toFixed(2);
@@ -127,40 +166,48 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
                 ))}
               </div>
 
-              {/* Active Peers Blips on this Band */}
-              {operatorsInBand.map((op) => {
+              {/* Active peer blips — grouped by frequency; show ×N when >1 */}
+              {spectrumMarkers.map((marker) => {
                 const pos = Math.max(
                   2,
-                  Math.min(98, ((op.freqKhz - band.minKhz) / spanKhz) * 100)
+                  Math.min(98, ((marker.freqKhz - band.minKhz) / spanKhz) * 100)
                 );
-                const onThisFreq = Math.abs(op.freqKhz - freqKhz) <= 2.5;
+                const onThisFreq = Math.abs(marker.freqKhz - freqKhz) <= 2.5;
+                const label =
+                  marker.count > 1 ? `×${marker.count}` : marker.representative.callsign;
+                const title = marker.operators
+                  .map(
+                    (op) =>
+                      `${op.callsign} · ${(op.freqKhz / 1000).toFixed(3)} MHz (${op.mode})`
+                  )
+                  .join('\n');
                 return (
                   <button
-                    key={op.operatorId}
+                    key={`${marker.freqKhz}-${marker.representative.operatorId}`}
                     type="button"
-                    onClick={() => onTuneToOperator(op)}
-                    title={`${op.callsign} · ${(op.freqKhz / 1000).toFixed(3)} MHz (${op.mode})`}
+                    onClick={() => onTuneToOperator(marker.representative)}
+                    title={title}
                     className="group absolute bottom-0 -translate-x-1/2 flex flex-col items-center cursor-pointer px-1 focus:outline-none"
                     style={{ left: `${pos}%` }}
                   >
                     <span
                       className={`font-mono text-[9px] leading-none mb-1 whitespace-nowrap px-1 rounded ${
-                        op.transmitting
+                        marker.anyTx
                           ? 'text-red-300 bg-red-950/80'
                           : onThisFreq
-                          ? 'text-amber-200'
-                          : 'text-emerald-300/80 group-hover:text-amber-200'
+                            ? 'text-amber-200'
+                            : 'text-emerald-300/80 group-hover:text-amber-200'
                       }`}
                     >
-                      {op.callsign}
+                      {label}
                     </span>
                     <span
                       className={`w-1.5 rounded-t transition-all ${
-                        op.transmitting
+                        marker.anyTx
                           ? 'h-6 bg-red-400 shadow-[0_0_8px_#f87171]'
                           : onThisFreq
-                          ? 'h-5 bg-amber-400 shadow-[0_0_8px_#fbbf24]'
-                          : 'h-4 bg-emerald-400/80 group-hover:bg-amber-300'
+                            ? 'h-5 bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                            : 'h-4 bg-emerald-400/80 group-hover:bg-amber-300'
                       }`}
                     />
                   </button>

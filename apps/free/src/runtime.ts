@@ -4,7 +4,8 @@ import { FREE_MESH_CONFIG, type ProductRuntime } from '@axycode/radio-core';
 /** Free anonymous mesh at /free/ — NullPolicy, legacy storage keys. */
 export const freeRuntime: ProductRuntime = {
   productId: 'free',
-  displayName: 'AXYCODE DHT',
+  displayName: 'AXYGATE PTG',
+  faceplateTitle: 'AXYGATE Virtual Transceiver',
   storagePrefix: 'axycode',
   mesh: FREE_MESH_CONFIG,
   policy: createNullPolicy({

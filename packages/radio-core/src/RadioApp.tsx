@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mic, MicOff, Power, Radio, Scan, Volume2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mic, MicOff, Power, Radio, Scan, Volume2 } from 'lucide-react';
 import {
   BANDS,
   BAND_ORDER,
@@ -25,8 +25,15 @@ export interface RadioAppProps {
 }
 
 export default function RadioApp({ runtime }: RadioAppProps) {
-  const { policy, mesh: meshConfig, storagePrefix, displayName, productId, productTabs } =
-    runtime;
+  const {
+    policy,
+    mesh: meshConfig,
+    storagePrefix,
+    displayName,
+    faceplateTitle,
+    productId,
+    productTabs,
+  } = runtime;
   const memoriesKey = `${storagePrefix}_memories_v1`;
 
   const operatorIdRef = useRef<string>(policy.identity.getOperatorId());
@@ -412,69 +419,71 @@ export default function RadioApp({ runtime }: RadioAppProps) {
 
   return (
     <div className="min-h-screen bg-[#0b0d10] text-zinc-200 flex flex-col items-center justify-center p-3 sm:p-6">
-      {/* Subtle Top Utility Bar (3-zone clean header) */}
-      <header className="w-full max-w-5xl flex items-center justify-between gap-6 mb-3 px-1">
-        <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-          <Radio className="w-4 h-4 text-amber-400" />
-          <span className="font-display font-bold tracking-wider text-sm text-zinc-100">
-            {displayName}
-          </span>
-          {productTabs && productTabs.length > 0 ? (
-            <div
-              className="flex items-center rounded border border-[#2f3542] bg-[#12151a] p-0.5 text-[10px] font-mono uppercase tracking-wider"
-              role="tablist"
-              aria-label="Product"
-            >
-              {productTabs.map((tab) => {
-                const active = tab.id === productId;
-                return active ? (
-                  <span
-                    key={tab.id}
-                    role="tab"
-                    aria-selected="true"
-                    className="px-2 py-0.5 rounded bg-[#2a3140] text-amber-300"
-                  >
-                    {tab.label}
-                  </span>
-                ) : (
-                  <a
-                    key={tab.id}
-                    role="tab"
-                    aria-selected="false"
-                    href={tab.href}
-                    className="px-2 py-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors"
-                  >
-                    {tab.label}
-                  </a>
-                );
-              })}
-            </div>
-          ) : productId === 'commercial' ? (
-            <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 border border-[#3a404e] px-1.5 py-0.5 rounded">
-              Moderated
+      {/* Top utility bar — stacks on mobile so CALLSIGN stays reachable */}
+      <header className="w-full max-w-5xl flex flex-col gap-2 mb-3 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="flex items-center justify-between gap-3 sm:contents">
+          <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0 min-w-0">
+            <Radio className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="font-display font-bold tracking-wider text-sm text-zinc-100 truncate">
+              {displayName}
             </span>
-          ) : null}
+            {productTabs && productTabs.length > 0 ? (
+              <div
+                className="flex items-center rounded border border-[#2f3542] bg-[#12151a] p-0.5 text-[10px] font-mono uppercase tracking-wider"
+                role="tablist"
+                aria-label="Product"
+              >
+                {productTabs.map((tab) => {
+                  const active = tab.id === productId;
+                  return active ? (
+                    <span
+                      key={tab.id}
+                      role="tab"
+                      aria-selected="true"
+                      className="px-2 py-0.5 rounded bg-[#2a3140] text-amber-300"
+                    >
+                      {tab.label}
+                    </span>
+                  ) : (
+                    <a
+                      key={tab.id}
+                      role="tab"
+                      aria-selected="false"
+                      href={tab.href}
+                      className="px-2 py-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors"
+                    >
+                      {tab.label}
+                    </a>
+                  );
+                })}
+              </div>
+            ) : productId === 'commercial' ? (
+              <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 border border-[#3a404e] px-1.5 py-0.5 rounded">
+                Moderated
+              </span>
+            ) : null}
+          </div>
+
+          <nav className="flex items-center gap-4 text-xs font-medium text-zinc-400 sm:gap-5">
+            <button
+              type="button"
+              onClick={() => setNetworkModalOpen(true)}
+              className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              P2P Network ({powered ? netStats.directPeers : 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRustModalOpen(true)}
+              className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Download (win/mac)
+            </button>
+          </nav>
         </div>
 
-        <nav className="flex items-center gap-5 text-xs font-medium text-zinc-400">
-          <button
-            type="button"
-            onClick={() => setNetworkModalOpen(true)}
-            className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            P2P Network ({powered ? netStats.directPeers : 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setRustModalOpen(true)}
-            className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Rust Desktop (Win / Mac)
-          </button>
-        </nav>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <label htmlFor="callsign-input" className="text-[11px] font-mono text-zinc-400 hidden sm:inline">
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
+          <label htmlFor="callsign-input" className="text-[11px] font-mono text-zinc-400 shrink-0">
             CALLSIGN:
           </label>
           <input
@@ -483,7 +492,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
             maxLength={10}
             value={callsign}
             onChange={(e) => setCallsign(e.target.value.toUpperCase())}
-            className="w-24 px-2 py-1 rounded bg-[#14171c] border border-[#2f3542] font-mono text-xs font-bold text-amber-300 text-center uppercase focus:outline-none focus:border-amber-400"
+            className="flex-1 min-w-[7rem] sm:flex-none sm:w-24 px-2 py-1 rounded bg-[#14171c] border border-[#2f3542] font-mono text-xs font-bold text-amber-300 text-center uppercase focus:outline-none focus:border-amber-400"
             title="Your amateur radio callsign"
           />
         </div>
@@ -511,7 +520,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2c313c] pb-3 mb-5 px-2">
           <div className="flex items-baseline gap-3">
             <h1 className="font-display text-base sm:text-lg font-bold tracking-[0.14em] text-zinc-100">
-              {displayName.toUpperCase()}
+              {faceplateTitle.toUpperCase()}
             </h1>
             <span className="font-mono text-[11px] text-zinc-400">
               HF/VHF WEBRTC-DHT · ALL MODE
@@ -625,7 +634,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
                 </button>
               </div>
 
-              {/* Heavy Physical PTT Key */}
+              {/* Heavy Physical PTT Key — fixed height so TX label never grows the button */}
               <button
                 type="button"
                 disabled={!powered}
@@ -641,7 +650,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
                 onPointerCancel={() => {
                   if (!txLocked && transmitting) stopTx();
                 }}
-                className={`keycap-btn w-full py-4 px-4 rounded-md font-display font-bold tracking-wider text-sm border flex items-center justify-center gap-2.5 transition-colors select-none cursor-pointer disabled:opacity-40 ${
+                className={`keycap-btn w-full h-14 px-4 rounded-md font-display font-bold tracking-wider text-xs sm:text-sm border flex items-center justify-center gap-2 transition-colors select-none cursor-pointer disabled:opacity-40 overflow-hidden whitespace-nowrap ${
                   transmitting
                     ? 'bg-red-700 text-white border-red-400 shadow-[0_0_24px_rgba(239,68,68,0.45)] keycap-btn-pressed'
                     : 'bg-[#272c36] hover:bg-[#313845] text-zinc-100 border-[#3e4554]'
@@ -649,12 +658,12 @@ export default function RadioApp({ runtime }: RadioAppProps) {
               >
                 {transmitting ? (
                   <>
-                    <Mic className="w-5 h-5" />
-                    ON THE AIR · TRANSMIT (PTT)
+                    <Mic className="w-5 h-5 shrink-0" />
+                    TX ON (SPACE)
                   </>
                 ) : (
                   <>
-                    <MicOff className="w-5 h-5 text-zinc-400" />
+                    <MicOff className="w-5 h-5 shrink-0 text-zinc-400" />
                     HOLD TO TALK (SPACE)
                   </>
                 )}
@@ -686,151 +695,168 @@ export default function RadioApp({ runtime }: RadioAppProps) {
               onTuneToOperator={tuneToOperator}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center bg-[#13161b]/70 rounded-lg border border-[#2a2f3a] p-4">
-              {/* Main Weighted VFO Tuning Dial */}
-              <div className="md:col-span-5 flex justify-center">
-                <VfoDial
-                  powered={powered}
-                  freqKhz={freqKhz}
-                  stepKhz={stepKhz}
-                  onStep={stepFrequency}
-                />
-              </div>
-
-              {/* Band, Mode, Step, Scan, Memory Pushbuttons */}
-              <div className="md:col-span-7 flex flex-col gap-3.5">
-                {/* BAND Row */}
-                <div>
-                  <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
-                    BAND
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {BAND_ORDER.map((id) => {
-                      const active = bandId === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          disabled={!powered}
-                          onClick={() => selectBand(id)}
-                          className={`keycap-btn py-2 px-2 rounded font-mono text-xs font-bold border cursor-pointer disabled:opacity-40 whitespace-nowrap ${
-                            active && powered
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
-                              : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
-                          }`}
-                        >
-                          {BANDS[id].shortLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
+            <div className="flex flex-col gap-3 bg-[#13161b]/70 rounded-lg border border-[#2a2f3a] p-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                {/* Main Weighted VFO Tuning Dial */}
+                <div className="md:col-span-5 flex justify-center">
+                  <VfoDial
+                    powered={powered}
+                    freqKhz={freqKhz}
+                    stepKhz={stepKhz}
+                    onStep={stepFrequency}
+                  />
                 </div>
 
-                {/* MODE Row */}
-                <div>
-                  <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
-                    MODE
-                  </div>
-                  <div className="grid grid-cols-4 gap-2">
-                    {(['USB', 'LSB', 'AM', 'FM'] as RadioMode[]).map((m) => {
-                      const active = mode === m;
-                      return (
-                        <button
-                          key={m}
-                          type="button"
-                          disabled={!powered}
-                          onClick={() => setMode(m)}
-                          className={`keycap-btn py-2 px-2 rounded font-mono text-xs font-bold border cursor-pointer disabled:opacity-40 whitespace-nowrap ${
-                            active && powered
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                              : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
-                          }`}
-                        >
-                          {m}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* STEP & SCAN Row */}
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="flex-1 min-w-[180px]">
+                {/* Band, Mode, Step, Scan */}
+                <div className="md:col-span-7 flex flex-col gap-3.5">
+                  <div>
                     <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
-                      STEP (kHz)
+                      BAND
                     </div>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {STEP_OPTIONS_KHZ.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          disabled={!powered}
-                          onClick={() => setStepKhz(s)}
-                          className={`keycap-btn py-1.5 rounded font-mono text-[11px] font-semibold border cursor-pointer disabled:opacity-40 tabular-nums whitespace-nowrap ${
-                            stepKhz === s && powered
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                              : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
-                          }`}
-                        >
-                          {s}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-4 gap-2">
+                      {BAND_ORDER.map((id) => {
+                        const active = bandId === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            disabled={!powered}
+                            onClick={() => selectBand(id)}
+                            className={`keycap-btn py-2 px-2 rounded font-mono text-xs font-bold border cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                              active && powered
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/60'
+                                : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
+                            }`}
+                          >
+                            {BANDS[id].shortLabel}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={!powered}
-                    onClick={() => setScanning((v) => !v)}
-                    className={`keycap-btn px-3.5 py-2 rounded font-mono text-xs font-bold border flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap ${
-                      scanning && powered
-                        ? 'bg-amber-500 text-zinc-950 border-amber-300'
-                        : 'bg-[#20242c] text-zinc-200 border-[#333946] hover:bg-[#282d37]'
-                    }`}
-                  >
-                    <Scan className="w-3.5 h-3.5" />
-                    {scanning ? 'STOP' : 'SCAN'}
-                  </button>
-                </div>
-
-                {/* MEMORY Channels */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-display text-[11px] font-semibold tracking-wider text-zinc-400">
-                      MEMORY CHANNELS
-                    </span>
-                    {memWriteArmed && (
-                      <span className="font-mono text-[10px] text-amber-300">
-                        Select M1–M4 to store
-                      </span>
-                    )}
+                  <div>
+                    <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
+                      MODE
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {(['USB', 'LSB', 'AM', 'FM'] as RadioMode[]).map((m) => {
+                        const active = mode === m;
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            disabled={!powered}
+                            onClick={() => setMode(m)}
+                            className={`keycap-btn py-2 px-2 rounded font-mono text-xs font-bold border cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                              active && powered
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                                : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-5 gap-1.5">
+
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="flex-1 min-w-[180px]">
+                      <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
+                        STEP (kHz)
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {STEP_OPTIONS_KHZ.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            disabled={!powered}
+                            onClick={() => setStepKhz(s)}
+                            className={`keycap-btn py-1.5 rounded font-mono text-[11px] font-semibold border cursor-pointer disabled:opacity-40 tabular-nums whitespace-nowrap ${
+                              stepKhz === s && powered
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                                : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <button
                       type="button"
                       disabled={!powered}
-                      onClick={() => setMemWriteArmed((v) => !v)}
-                      className={`keycap-btn py-1.5 px-2 rounded font-mono text-[11px] font-bold border cursor-pointer disabled:opacity-40 whitespace-nowrap ${
-                        memWriteArmed && powered
-                          ? 'bg-red-500/25 text-red-300 border-red-500/50'
-                          : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
+                      onClick={() => setScanning((v) => !v)}
+                      className={`keycap-btn px-3.5 py-2 rounded font-mono text-xs font-bold border flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                        scanning && powered
+                          ? 'bg-amber-500 text-zinc-950 border-amber-300'
+                          : 'bg-sky-600/30 text-sky-300 border-sky-400/60 hover:bg-sky-600/45'
                       }`}
                     >
-                      MEM
+                      <Scan className="w-3.5 h-3.5" />
+                      {scanning ? 'STOP' : 'SCAN'}
                     </button>
-                    {memories.map((m) => (
-                      <button
-                        key={m.slot}
-                        type="button"
-                        disabled={!powered}
-                        onClick={() => handleMemoryPress(m.slot)}
-                        title={`${(m.freqKhz / 1000).toFixed(3)} MHz (${m.mode})`}
-                        className="keycap-btn py-1.5 px-2 rounded bg-[#20242c] hover:bg-[#282d37] text-zinc-200 border border-[#333946] font-mono text-[11px] font-semibold cursor-pointer disabled:opacity-40 whitespace-nowrap"
-                      >
-                        M{m.slot}
-                      </button>
-                    ))}
                   </div>
+                </div>
+              </div>
+
+              {/* Single aligned row: ±kHz + MEM M1–M4 */}
+              <div className="flex flex-col gap-1.5 border-t border-[#2a2f3a] pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-[11px] font-semibold tracking-wider text-zinc-400">
+                    VFO · MEMORY
+                  </span>
+                  {memWriteArmed && (
+                    <span className="font-mono text-[10px] text-amber-300">
+                      Select M1–M4 to store
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!powered}
+                    onClick={() => stepFrequency(-1)}
+                    className="keycap-btn py-1.5 px-2.5 rounded bg-[#22262f] hover:bg-[#2c313c] text-zinc-200 border border-[#363c48] text-[11px] font-mono flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    -{stepKhz} kHz
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!powered}
+                    onClick={() => stepFrequency(1)}
+                    className="keycap-btn py-1.5 px-2.5 rounded bg-[#22262f] hover:bg-[#2c313c] text-zinc-200 border border-[#363c48] text-[11px] font-mono flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                  >
+                    +{stepKhz} kHz
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!powered}
+                    onClick={() => setMemWriteArmed((v) => !v)}
+                    className={`keycap-btn py-1.5 px-2.5 rounded font-mono text-[11px] font-bold border cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                      memWriteArmed && powered
+                        ? 'bg-red-500/25 text-red-300 border-red-500/50'
+                        : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
+                    }`}
+                  >
+                    MEM
+                  </button>
+                  {memories.map((m) => (
+                    <button
+                      key={m.slot}
+                      type="button"
+                      disabled={!powered}
+                      onClick={() => handleMemoryPress(m.slot)}
+                      title={`${(m.freqKhz / 1000).toFixed(3)} MHz (${m.mode})`}
+                      className="keycap-btn py-1.5 px-2.5 rounded bg-[#20242c] hover:bg-[#282d37] text-zinc-200 border border-[#333946] font-mono text-[11px] font-semibold cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                    >
+                      M{m.slot}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -842,21 +868,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
         open={networkModalOpen}
         onClose={() => setNetworkModalOpen(false)}
         powered={powered}
-        stats={netStats}
         operators={operators}
-        onCreateOffer={async () => {
-          if (!meshRef.current) throw new Error('Station powered off.');
-          const res = await meshRef.current.createManualOffer();
-          return res.code;
-        }}
-        onAcceptOffer={async (code) => {
-          if (!meshRef.current) throw new Error('Station powered off.');
-          return meshRef.current.acceptManualOfferAndCreateAnswer(code);
-        }}
-        onAcceptAnswer={async (code) => {
-          if (!meshRef.current) throw new Error('Station powered off.');
-          await meshRef.current.acceptManualAnswer(code);
-        }}
         onTuneToOperator={tuneToOperator}
       />
 
