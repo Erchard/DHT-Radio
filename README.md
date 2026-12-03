@@ -1,19 +1,22 @@
 # AXYCODE DHT — Decentralized 1980s Radio on Rust and WebRTC
 
-A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **live WebRTC voice and zero central server**. Every front-panel control actually works: from the VFO tuning dial and mode filters to squelch and the analog needle S-meter.
+A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **live WebRTC voice and zero central signaling server**. Every front-panel control actually works: from the VFO tuning dial and mode filters to squelch and the analog needle S-meter.
 
+- **Live web radio:** [https://axygate.com](https://axygate.com)
 - **User Guide (English):** [`USER_GUIDE_EN.md`](./USER_GUIDE_EN.md)
 - **AI / IDE assistant guide:** [`AGENTS.md`](./AGENTS.md)
+- **CW Morse beacon station:** [`morse-station/`](./morse-station/)
 
 ---
 
 ## Features
 
-- **Maximum decentralization (no central server):**
+- **Maximum decentralization (no central signaling DB):**
   - **Native Rust node (`rust-desktop/`):** embedded `libp2p` (Kademlia DHT + mDNS for LAN discovery + GossipSub + QUIC/TCP + Noise encryption).
   - **Serverless discovery via WebRTC / Nostr:** client connections through public decentralized Nostr relays (`trystero`) + operator gossip over `RTCDataChannel`.
   - **Local P2P bridge (`BroadcastChannel`):** instant WebRTC between tabs on the same machine, even offline.
   - **Manual SDP exchange (Offer/Answer):** fallback P2P channel for direct pairing over any text channel.
+  - **Self-hosted STUN/TURN (`coturn` on axygate.com):** media relay for mobile CGNAT and strict firewalls (`turns:` TLS on 5349).
 - **Real 1980s-style audio DSP (Web Audio API):**
   - Bandpass character per mode: `USB`, `LSB` (300–2650 Hz), `AM` (warm path with light saturation), `FM` (clean discriminator).
   - Atmospheric band noise with slow ionospheric QSB on HF bands.
@@ -21,10 +24,14 @@ A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **li
   - Physically modeled needle **S-meter / RF PWR** (RX signal strength and mic modulation on TX).
   - Relay click on `PTT` (or Space), optional `Roger Beep`, and `MONI` sidetone.
 - **Practical frequency navigation:**
+  - Random band + frequency on first load (spread operators across the spectrum).
   - Inertial `VFO DIAL` (circular drag, mouse wheel, arrow keys, step buttons).
   - Clickable band-activity strip on the VFD: see every operator on the band; click jumps to their frequency.
   - Automatic `SCAN` (stops when it finds an active operator).
   - 4 memory channels (`M1–M4`) persisted in `localStorage`.
+- **Always-on CW beacon (`morse-station/`):**
+  - Independent systemd service peer (callsign `AXYCW`) that Morse-keys `AXYCODE ARSEN HUZHVA`.
+  - Real mesh participant — not hardcoded into the web client; stop/start without rebuilding the UI.
 
 ---
 
@@ -43,18 +50,57 @@ A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **li
 │   │   ├── VfdDisplay.tsx      # Phosphor display, band strip, peer roster
 │   │   └── UtilityModals.tsx   # P2P network and Rust export modals
 │   └── lib/
-│       ├── radioTypes.ts       # Bands (40m, 20m, 11m CB, 2m), operator types, formatting
-│       ├── radioAudioEngine.ts # Web Audio DSP (filters, noise, squelch, mic compressor)
-│       ├── p2pRadio.ts         # Decentralized WebRTC mesh (Nostr + BroadcastChannel + Tauri DHT + SDP)
-│       └── rustProjectArchive.ts # Live .zip export of rust-desktop/ sources
+│       ├── radioTypes.ts       # Bands, random tune helper, operator types
+│       ├── radioAudioEngine.ts # Web Audio DSP
+│       ├── p2pRadio.ts         # Mesh (Nostr + BroadcastChannel + Tauri DHT + SDP + TURN)
+│       └── rustProjectArchive.ts
+├── morse-station/              # Isolated always-on CW beacon peer (Playwright + systemd)
 └── rust-desktop/               # Native desktop client: Rust + Tauri v2 + libp2p
-    ├── Cargo.toml              # Rust crates (tauri 2, libp2p 0.54, tokio)
-    ├── build.rs                # Tauri build script
-    ├── tauri.conf.json         # Bundle settings for Windows, macOS, Linux
-    └── src/
-        ├── main.rs             # Tauri commands and async DHT runtime
-        └── dht_node.rs         # libp2p node (Kademlia DHT + mDNS + GossipSub + QUIC/TCP)
 ```
+
+> `server/` on the VPS (ops notes / secrets) is gitignored and not part of the public tree.
+
+---
+
+## Live deployment (axygate.com)
+
+Production stack on the VPS:
+
+| Component | Role |
+|---|---|
+| Nginx + Let's Encrypt | Serves the Vite `dist/` SPA at https://axygate.com |
+| `coturn` | STUN `3478`, TURN UDP/TCP `3478`, TURNS TLS `5349` |
+| `axycode-morse-station` | systemd CW beacon peer on **20m** (random frequency each restart) |
+
+Web UI deploy (on the VPS, after `git pull`):
+
+```bash
+cd ~/apps/DHT-Radio
+git pull
+npm install --legacy-peer-deps
+npm run build
+sudo rsync -a --delete dist/ /var/www/axycode-radio/
+sudo systemctl reload nginx
+```
+
+Morse station control:
+
+```bash
+sudo systemctl start axycode-morse-station
+sudo systemctl stop axycode-morse-station
+sudo systemctl status axycode-morse-station
+sudo journalctl -u axycode-morse-station -f
+```
+
+TURN/STUN service:
+
+```bash
+sudo systemctl status coturn
+```
+
+### Mesh compatibility note
+
+Trystero `appId` is currently **`kv84-dht-radio-v1`** so operators on https://axygate.com and legacy AI Studio builds share one mesh room. Changing `appId` splits the network.
 
 ---
 
@@ -66,9 +112,9 @@ A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **li
 ### Run locally
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
-cd <PROJECT_FOLDER>
-npm install
+git clone https://github.com/Erchard/DHT-Radio.git
+cd DHT-Radio
+npm install --legacy-peer-deps
 npm run dev
 ```
 
@@ -81,7 +127,7 @@ npm run lint
 npm run build
 ```
 
-> **Note:** The frontend builds into `dist/`, which Tauri picks up for desktop builds (`frontendDist: "../dist"`).
+> **Note:** The frontend builds into `dist/`, which Tauri picks up for desktop builds (`frontendDist: "../dist"`). Microphone / WebRTC in production require **HTTPS** (or `localhost`).
 
 ---
 
@@ -99,7 +145,7 @@ Before building for **any** desktop OS, make sure you have:
    ```
 3. **Frontend build** (from the repo root before compiling Rust):
    ```bash
-   npm install
+   npm install --legacy-peer-deps
    npm run build
    ```
 
@@ -114,16 +160,16 @@ Before building for **any** desktop OS, make sure you have:
 
 #### Build commands (PowerShell or Terminal):
 ```powershell
-npm install
+npm install --legacy-peer-deps
 npm run build
 cd rust-desktop
 cargo tauri build
 ```
 
 #### Where to find the app:
-- **NSIS installer (`.exe`)**: `rust-desktop\target\release\bundle\nsis\AXYCODE DHT Radio_0.1.0_x64-setup.exe`
-- **MSI installer (`.msi`)**: `rust-desktop\target\release\bundle\msi\AXYCODE DHT Radio_0.1.0_x64_en-US.msi`
-- Portable binary: `rust-desktop\target\release\axycode-dht-radio.exe`
+- **NSIS installer (`.exe`)**: `rust-desktop\target\release\bundle\nsis\`
+- **MSI installer (`.msi`)**: `rust-desktop\target\release\bundle\msi\`
+- Portable binary: `rust-desktop\target\release\`
 
 ---
 
@@ -138,7 +184,7 @@ cargo tauri build
 
 #### Build for the current architecture (Apple Silicon or Intel):
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run build
 cd rust-desktop
 cargo tauri build
@@ -147,17 +193,17 @@ cargo tauri build
 #### Universal Binary (Intel + Apple Silicon):
 ```bash
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
-npm install
+npm install --legacy-peer-deps
 npm run build
 cd rust-desktop
 cargo tauri build --target universal-apple-darwin
 ```
 
 #### Where to find the app:
-- **`.dmg` disk image**: `rust-desktop/target/release/bundle/dmg/AXYCODE DHT Radio_0.1.0_aarch64.dmg` (or `universal.dmg`)
-- **`.app` package**: `rust-desktop/target/release/bundle/macos/AXYCODE DHT Radio.app`
+- **`.dmg` disk image**: `rust-desktop/target/release/bundle/dmg/`
+- **`.app` package**: `rust-desktop/target/release/bundle/macos/`
 
-> **Note on macOS Gatekeeper and the microphone:** if the build is not signed with an Apple Developer certificate, first launch on another Mac may require right-click → *Open*, or `xattr -cr "/Applications/AXYCODE DHT Radio.app"`.
+> **Note on macOS Gatekeeper and the microphone:** if the build is not signed with an Apple Developer certificate, first launch on another Mac may require right-click → *Open*, or `xattr -cr` on the `.app`.
 
 ---
 
@@ -190,7 +236,7 @@ sudo pacman -S --needed \
 
 #### Build commands:
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run build
 cd rust-desktop
 cargo tauri build
@@ -220,17 +266,20 @@ To run the Tauri window alongside the local Vite server without a full `dist/` r
 
 ## Operator quick start
 
-1. Click **POWER ON** to power the transceiver, start the audio chain, and join the decentralized mesh.
-2. Set your **CALLSIGN** in the top-right corner (e.g. `W1AW` or `UR5XYZ`).
-3. Choose a band (**40m**, **20m**, **11m CB**, **2m**) and mode (**USB / LSB / AM / FM**).
-4. Tune with the main **VFO DIAL** (drag, scroll, or `←/→`), click signal markers on the green VFD strip, or press **SCAN** to hunt for operators.
-5. Adjust **AF GAIN** (volume) and **SQUELCH** (noise gate threshold to mute static when quiet).
-6. Hold **HOLD TO TALK (SPACE)** or the **Spacebar** to transmit. Enable **MONI** if you want to hear your own voice through the 1980s TX path.
+1. Open [https://axygate.com](https://axygate.com) (or local `npm run dev`).
+2. Click **POWER ON** to power the transceiver, start the audio chain, and join the decentralized mesh.
+3. Confirm / edit your **CALLSIGN** (random default on first visit; saved in `localStorage`).
+4. You start on a **random band/frequency** — use **SCAN**, the spectrum strip, or **P2P Network → Tune** to find others (including CW beacon `AXYCW` on **20m**).
+5. Adjust **AF GAIN** and **SQUELCH**.
+6. Hold **HOLD TO TALK (SPACE)** or the **Spacebar** to transmit.
 
 ---
 
 ## FAQ and troubleshooting
 
-- **Internet peers never appear on the strip:** make sure the station is on (**POWER ON**) and the firewall is not blocking outbound `wss://` WebSockets to public Nostr relays or UDP for WebRTC STUN (`stun.l.google.com:19302`). For relay-less operation use **P2P Network → Direct relay-less P2P (Manual SDP)**.
-- **A peer on another frequency cannot hear you:** WebRTC voice is mixed and sent only to operators tuned within **±2.5 kHz** of your frequency.
-- **Microphone does not work in the browser / WebView:** check OS mic permissions for the browser or the `AXYCODE DHT Radio` app (Linux/macOS/Windows) and ensure the web build runs on `HTTPS` or `localhost`.
+- **Internet peers never appear on the strip:** make sure the station is on (**POWER ON**) and the firewall is not blocking outbound `wss://` WebSockets to public Nostr relays. Check **P2P Network → Nostr Relays** (needs `> 0`). For relay-less operation use **P2P Network → Direct relay-less P2P (Manual SDP)**.
+- **I see a peer but hear no voice (especially on mobile / office Wi‑Fi):** media may need TURN. Production clients already include `axygate.com` STUN/TURN/TURNS ICE servers. Hard-refresh the page. Manual SDP still helps when Nostr is blocked.
+- **Different site URLs don't see each other:** peers must share the same Trystero `appId` + room. AI Studio and axygate currently share `kv84-dht-radio-v1`.
+- **A peer on another frequency cannot hear you:** WebRTC voice is mixed only for operators tuned within **±2.5 kHz** of your frequency.
+- **Cannot find the Morse beacon:** open **20m**, use **SCAN** or **P2P Network** and look for callsign **`AXYCW`** (frequency is randomized inside 20m on each station restart).
+- **Microphone does not work in the browser / WebView:** check OS mic permissions and ensure the web build runs on `HTTPS` or `localhost`.

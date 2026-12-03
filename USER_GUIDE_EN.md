@@ -2,6 +2,9 @@
 
 Welcome to **AXYCODE DHT** — a serverless, decentralized voice radio transceiver styled after 1980s amateur HF/VHF hardware.
 
+- **Live radio:** [https://axygate.com](https://axygate.com)
+- **Production HTTPS + STUN/TURN** are already configured for mobile/CGNAT networks.
+
 > **Panel silkscreen:** Faceplate labels use classic international amateur radio English (`CALLSIGN`, `BAND`, `MODE`, `STEP`, `MEMORY CHANNELS`). Every control and its exact on-screen label is explained below.
 
 ---
@@ -10,14 +13,16 @@ Welcome to **AXYCODE DHT** — a serverless, decentralized voice radio transceiv
 
 If you are launching the transceiver for the first time and want to get on the air immediately, follow these 5 steps:
 
-1. **Set your Callsign:** Type a handle (up to 10 characters, e.g., `W1AW` or `UR5XYZ`) into the **`CALLSIGN:`** field in the top-right corner.
-2. **Turn the Radio On:** Click **`POWER ON`** on the left panel. The phosphor VFD display and warm amber analog S-meter will light up, and you will hear subtle atmospheric radio static.
-3. **Find an Online Operator:**
+1. **Open the radio:** Go to [https://axygate.com](https://axygate.com) (HTTPS is required for microphone access).
+2. **Set your Callsign:** A random callsign is prefilled on first visit. Edit the **`CALLSIGN:`** field in the top-right corner if you want a custom handle (up to 10 characters, e.g. `W1AW` or `UR5XYZ`).
+3. **Turn the Radio On:** Click **`POWER ON`** on the left panel. The phosphor VFD display and warm amber analog S-meter will light up, and you will hear subtle atmospheric radio static. Your VFO starts on a **random band/frequency** so operators spread across the spectrum.
+4. **Find an Online Operator:**
    - Look at the **green band spectrum strip** inside the main display — any vertical marker with a callsign represents a live peer on the current band. Click any marker to jump directly to their frequency.
    - Or click **`SCAN`** to automatically sweep across the band until the radio locks onto an active operator.
-   - To see operators across **all bands at once**, click **`P2P Network`** in the top bar.
-4. **Adjust Volume & Squelch:** If background static is distracting when nobody is talking, drag the **`SQUELCH`** knob upward (around `25–35%`) until the noise mutes cleanly during silence. Adjust **`AF GAIN`** for comfortable listening volume.
-5. **Talk Over Voice:** Press and hold the large **`HOLD TO TALK (SPACE)`** button — or hold the **`Spacebar`** — speak into your microphone, and release to listen (your browser/OS will prompt for microphone permission on your first transmission).
+   - To see operators across **all bands at once**, click **`P2P Network`** in the top bar (use **Tune** next to any callsign).
+   - CW beacon **`AXYCW`** is usually somewhere on **`20m`** — open that band and SCAN / P2P Network to find it.
+5. **Adjust Volume & Squelch:** If background static is distracting when nobody is talking, drag the **`SQUELCH`** knob upward (around `25–35%`) until the noise mutes cleanly during silence. Adjust **`AF GAIN`** for comfortable listening volume.
+6. **Talk Over Voice:** Press and hold the large **`HOLD TO TALK (SPACE)`** button — or hold the **`Spacebar`** — speak into your microphone, and release to listen (your browser/OS will prompt for microphone permission on your first transmission).
 
 > **Solo Quick-Test Tip:** Open a second browser tab at the same URL. Both radios will discover each other within a second over the local `BroadcastChannel` + WebRTC bridge so you can test tuning, squelch, and two-way voice immediately.
 
@@ -145,3 +150,16 @@ If `Nostr Relays` shows `0/4` due to a strict firewall or offline intranet, you 
 3. Toggle **`TX LOCK`** (or hold **`Spacebar`**) and speak into your mic.
 4. You will hear your own voice processed through the 1980s bandpass filter and compressor, and the `RF PWR` needle will swing with your voice.
 5. **Remember to turn `TX LOCK` and `MONI` off** afterward to avoid speaker feedback during normal QSOs.
+
+### Case 7. Hearing the CW Morse Beacon (`AXYCW`)
+1. Turn **`POWER ON`**.
+2. Switch to band **`20m`**.
+3. Open **`P2P Network`** and look for callsign **`AXYCW`**, or click **`SCAN`**.
+4. Click **`Tune`** / the spectrum blip. You must be within **±2.5 kHz** to hear the Morse stream (`AXYCODE ARSEN HUZHVA`).
+5. Frequency is randomized inside 20m whenever the beacon service restarts on the server — always use SCAN / P2P Network rather than a fixed MHz memory.
+
+### Case 8. No Voice Across Networks (Mobile / Strict Firewall)
+Discovery (seeing a callsign) and media (hearing voice) are separate:
+1. If peers appear in **P2P Network** but audio fails, hard-refresh https://axygate.com so the client loads current STUN/TURN/TURNS ICE servers.
+2. Mobile CGNAT and locked-down office Wi‑Fi often need TURN; production already points at `axygate.com` coturn.
+3. If Nostr relays are blocked entirely, use **Manual SDP** (Case 4).
