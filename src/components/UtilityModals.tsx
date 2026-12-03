@@ -45,18 +45,18 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Децентралізована P2P мережа"
+      aria-label="Decentralized P2P network"
     >
       <div className="w-full max-w-2xl rounded-lg border border-[#343a46] bg-[#161920] text-zinc-200 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2f3a] bg-[#1d2129]">
           <h2 className="font-display text-sm font-bold tracking-wider uppercase text-amber-300">
-            Децентралізована P2P мережа (Zero Central Server)
+            Decentralized P2P Network (Zero Central Server)
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
-            aria-label="Закрити"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -66,27 +66,27 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
           {/* Live Telemetry Summary */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono tabular-nums">
             <div className="p-3 rounded bg-[#0f1217] border border-[#262b35]">
-              <div className="text-zinc-400 mb-1">Nostr-вузли</div>
+              <div className="text-zinc-400 mb-1">Nostr Relays</div>
               <div className="text-base font-bold text-emerald-400">
                 {powered ? `${stats.relaysConnected}/${stats.relaysTotal}` : 'OFF'}
               </div>
             </div>
             <div className="p-3 rounded bg-[#0f1217] border border-[#262b35]">
-              <div className="text-zinc-400 mb-1">WebRTC Піри</div>
+              <div className="text-zinc-400 mb-1">WebRTC Peers</div>
               <div className="text-base font-bold text-amber-300">
                 {powered ? stats.directPeers : 0}
               </div>
             </div>
             <div className="p-3 rounded bg-[#0f1217] border border-[#262b35]">
-              <div className="text-zinc-400 mb-1">Оператори</div>
+              <div className="text-zinc-400 mb-1">Operators</div>
               <div className="text-base font-bold text-zinc-100">
                 {powered ? operators.length : 0}
               </div>
             </div>
             <div className="p-3 rounded bg-[#0f1217] border border-[#262b35]">
-              <div className="text-zinc-400 mb-1">Локальний міст</div>
+              <div className="text-zinc-400 mb-1">Local Bridge</div>
               <div className="text-base font-bold text-emerald-300">
-                {powered && stats.localBridgeActive ? 'АКТИВНИЙ' : 'ВИМКН'}
+                {powered && stats.localBridgeActive ? 'ACTIVE' : 'OFF'}
               </div>
             </div>
           </div>
@@ -94,13 +94,13 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
           {/* Discovered Operators Table */}
           <div>
             <div className="text-xs font-display font-semibold tracking-wider uppercase text-zinc-400 mb-2">
-              Усі активні оператори в ефірі
+              All active operators on the air
             </div>
             {operators.length === 0 ? (
               <div className="p-4 rounded bg-[#0f1217] border border-[#262b35] text-xs font-mono text-zinc-400">
                 {powered
-                  ? 'Поки інших операторів не знайдено. Відкрийте другу вкладку для перевірки або передайте код прямого з’єднання нижче.'
-                  : 'Увімкніть живлення станції (POWER), щоб приєднатися до децентралізованого ефіру.'}
+                  ? 'No other operators yet. Open a second tab to test or exchange a direct connection code below.'
+                  : 'Turn station POWER on to join the decentralized net.'}
               </div>
             ) : (
               <div className="rounded border border-[#262b35] bg-[#0f1217] divide-y divide-[#1e232c]">
@@ -125,7 +125,7 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
                       }}
                       className="px-2.5 py-1 rounded bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/30 cursor-pointer whitespace-nowrap"
                     >
-                      Налаштуватися
+                      Tune
                     </button>
                   </div>
                 ))}
@@ -136,10 +136,10 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
           {/* Direct Serverless Manual WebRTC Exchange */}
           <div className="border-t border-[#2a2f3a] pt-4 flex flex-col gap-3">
             <div className="text-xs font-display font-semibold tracking-wider uppercase text-zinc-300">
-              Пряме P2P з’єднання без релеїв (Manual SDP Exchange)
+              Direct relay-less P2P (Manual SDP Exchange)
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Якщо публічні релеї заблоковані фаєрволом, створіть прямий WebRTC-ключ та передайте співрозмовнику напряму.
+              If public relays are firewalled, create a direct WebRTC session code and send it to your contact.
             </p>
 
             <div className="flex flex-wrap gap-2">
@@ -150,14 +150,14 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
                   try {
                     const code = await onCreateOffer();
                     setOfferCode(code);
-                    setStatusMsg('Запит (Offer) створено. Передайте його співрозмовнику.');
+                    setStatusMsg('Offer created. Send it to your contact.');
                   } catch (err) {
-                    setStatusMsg(err instanceof Error ? err.message : 'Помилка створення запиту.');
+                    setStatusMsg(err instanceof Error ? err.message : 'Failed to create offer.');
                   }
                 }}
                 className="keycap-btn px-3.5 py-2 rounded bg-[#262b35] hover:bg-[#313845] text-xs font-mono text-amber-200 border border-[#3a4252] disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
-                1. Створити Offer
+                1. Create Offer
               </button>
               {offerCode && (
                 <button
@@ -166,7 +166,7 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
                   className="px-3 py-2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  Копіювати Offer
+                  Copy Offer
                 </button>
               )}
             </div>
@@ -174,7 +174,7 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
             <textarea
               value={inputCode}
               onChange={(e) => setInputCode(e.target.value)}
-              placeholder="Вставте сюди Offer від співрозмовника або Answer у відповідь на ваш Offer..."
+              placeholder="Paste peer Offer here, or Answer to your Offer..."
               rows={2}
               className="w-full rounded bg-[#0c0e12] border border-[#2b313d] p-2.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-amber-400"
             />
@@ -187,14 +187,14 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
                   try {
                     const ans = await onAcceptOffer(inputCode);
                     setAnswerCode(ans);
-                    setStatusMsg('Відповідь (Answer) створено. Передайте її ініціатору.');
+                    setStatusMsg('Answer created. Send it to the initiator.');
                   } catch (err) {
-                    setStatusMsg(err instanceof Error ? err.message : 'Невірний Offer.');
+                    setStatusMsg(err instanceof Error ? err.message : 'Invalid Offer.');
                   }
                 }}
                 className="keycap-btn px-3.5 py-2 rounded bg-[#262b35] hover:bg-[#313845] text-xs font-mono text-emerald-300 border border-[#3a4252] disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
-                2. Прийняти Offer → Answer
+                2. Accept Offer → Answer
               </button>
               <button
                 type="button"
@@ -202,14 +202,14 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
                 onClick={async () => {
                   try {
                     await onAcceptAnswer(inputCode);
-                    setStatusMsg('Прямий WebRTC канал встановлено!');
+                    setStatusMsg('Direct WebRTC link established!');
                   } catch (err) {
-                    setStatusMsg(err instanceof Error ? err.message : 'Невірний Answer.');
+                    setStatusMsg(err instanceof Error ? err.message : 'Invalid Answer.');
                   }
                 }}
                 className="keycap-btn px-3.5 py-2 rounded bg-[#262b35] hover:bg-[#313845] text-xs font-mono text-amber-300 border border-[#3a4252] disabled:opacity-40 cursor-pointer whitespace-nowrap"
               >
-                3. Застосувати Answer
+                3. Apply Answer
               </button>
               {answerCode && (
                 <button
@@ -218,7 +218,7 @@ export const NetworkModal: React.FC<NetworkModalProps> = ({
                   className="px-3 py-2 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  Копіювати Answer
+                  Copy Answer
                 </button>
               )}
             </div>
@@ -248,18 +248,18 @@ export const RustDesktopModal: React.FC<RustDesktopModalProps> = ({ open, onClos
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Десктопна збірка на Rust"
+      aria-label="Rust desktop build"
     >
       <div className="w-full max-w-2xl rounded-lg border border-[#343a46] bg-[#161920] text-zinc-200 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2f3a] bg-[#1d2129]">
           <h2 className="font-display text-sm font-bold tracking-wider uppercase text-amber-300">
-            Десктопний додаток на Rust (Windows та macOS)
+            Rust Desktop App (Windows & macOS)
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded hover:bg-white/10 text-zinc-400 hover:text-white cursor-pointer"
-            aria-label="Закрити"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -267,15 +267,15 @@ export const RustDesktopModal: React.FC<RustDesktopModalProps> = ({ open, onClos
 
         <div className="p-5 flex flex-col gap-4 max-h-[80vh] overflow-y-auto radio-scroll">
           <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-            У репозиторії проєкту (<span className="font-mono text-amber-300">rust-desktop/</span>) підготовлено нативний десктопний код на{' '}
-            <span className="font-semibold text-white">Rust + Tauri v2 + libp2p</span> із вбудованим вузлом{' '}
-            <span className="font-mono text-emerald-300">Kademlia DHT + mDNS + GossipSub</span> для Windows (.exe/.msi) та macOS (.app/.dmg) без центрального сервера.
+            The project repo (<span className="font-mono text-amber-300">rust-desktop/</span>) includes a native desktop build on{' '}
+            <span className="font-semibold text-white">Rust + Tauri v2 + libp2p</span> with an embedded{' '}
+            <span className="font-mono text-emerald-300">Kademlia DHT + mDNS + GossipSub</span> node for Windows (.exe/.msi) and macOS (.app/.dmg) with zero central server.
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded bg-[#0f1217] border border-[#262b35]">
             <div className="text-xs font-mono text-zinc-300">
-              <div>Збірка: <span className="text-amber-300">cargo tauri build</span></div>
-              <div className="text-zinc-500 mt-0.5">Стек: libp2p 0.54 · Kademlia DHT · mDNS · QUIC/TCP · WebRTC Audio</div>
+              <div>Build: <span className="text-amber-300">cargo tauri build</span></div>
+              <div className="text-zinc-500 mt-0.5">Stack: libp2p 0.54 · Kademlia DHT · mDNS · QUIC/TCP · WebRTC Audio</div>
             </div>
             <button
               type="button"
@@ -291,13 +291,13 @@ export const RustDesktopModal: React.FC<RustDesktopModalProps> = ({ open, onClos
               className="keycap-btn px-4 py-2 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
-              {downloading ? 'Пакування...' : 'Завантажити Rust-код (.zip)'}
+              {downloading ? 'Packaging...' : 'Download Rust sources (.zip)'}
             </button>
           </div>
 
           <div>
             <div className="text-xs font-mono text-zinc-400 mb-1.5">
-              rust-desktop/src/dht_node.rs (фрагмент Kademlia DHT + mDNS вузла):
+              rust-desktop/src/dht_node.rs (Kademlia DHT + mDNS node snippet):
             </div>
             <pre className="p-3 rounded bg-[#0a0c10] border border-[#232833] text-[11px] font-mono text-emerald-300/90 overflow-x-auto max-h-60 radio-scroll">
               {RUST_DHT_PREVIEW.slice(0, 1950)}

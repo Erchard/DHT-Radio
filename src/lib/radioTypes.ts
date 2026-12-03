@@ -18,7 +18,7 @@ export interface BandDefinition {
 export const BANDS: Record<BandId, BandDefinition> = {
   '40m': {
     id: '40m',
-    label: '40m КХ (7 МГц)',
+    label: '40m HF (7 MHz)',
     shortLabel: '40m',
     minKhz: 7000,
     maxKhz: 7300,
@@ -29,7 +29,7 @@ export const BANDS: Record<BandId, BandDefinition> = {
   },
   '20m': {
     id: '20m',
-    label: '20m DX (14 МГц)',
+    label: '20m DX (14 MHz)',
     shortLabel: '20m',
     minKhz: 14000,
     maxKhz: 14350,
@@ -40,7 +40,7 @@ export const BANDS: Record<BandId, BandDefinition> = {
   },
   '11m': {
     id: '11m',
-    label: '11m CB (27 МГц)',
+    label: '11m CB (27 MHz)',
     shortLabel: '11m CB',
     minKhz: 26965,
     maxKhz: 27405,
@@ -51,7 +51,7 @@ export const BANDS: Record<BandId, BandDefinition> = {
   },
   '2m': {
     id: '2m',
-    label: '2m УКХ (144 МГц)',
+    label: '2m VHF (144 MHz)',
     shortLabel: '2m',
     minKhz: 144000,
     maxKhz: 146000,

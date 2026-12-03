@@ -86,7 +86,7 @@ pub async fn run_dht_node(
             )?;
 
             let identify = identify::Behaviour::new(identify::Config::new(
-                "/kv84-dht/1.0.0".to_string(),
+                "/axycode-dht/1.0.0".to_string(),
                 key.public(),
             ));
 
@@ -103,8 +103,8 @@ pub async fn run_dht_node(
     swarm.listen_on("/ip4/0.0.0.0/udp/0/quic-v1".parse()?)?;
     swarm.listen_on("/ip4/0.0.0.0/tcp/0".parse()?)?;
 
-    let beacon_topic = gossipsub::IdentTopic::new("kv84-dht-beacons-v1");
-    let signal_topic = gossipsub::IdentTopic::new("kv84-dht-webrtc-sig-v1");
+    let beacon_topic = gossipsub::IdentTopic::new("axycode-dht-beacons-v1");
+    let signal_topic = gossipsub::IdentTopic::new("axycode-dht-webrtc-sig-v1");
     swarm.behaviour_mut().gossipsub.subscribe(&beacon_topic)?;
     swarm.behaviour_mut().gossipsub.subscribe(&signal_topic)?;
 
@@ -125,7 +125,7 @@ pub async fn run_dht_node(
                         if let Ok(bytes) = serde_json::to_vec(&beacon) {
                             let _ = swarm.behaviour_mut().gossipsub.publish(beacon_topic.clone(), bytes);
                         }
-                        let key = kad::RecordKey::new(&format!("/kv84/freq/{}/{}", beacon.band_id, beacon.freq_khz.round() as u64));
+                        let key = kad::RecordKey::new(&format!("/axycode/freq/{}/{}", beacon.band_id, beacon.freq_khz.round() as u64));
                         if let Ok(val) = serde_json::to_vec(&beacon) {
                             let record = kad::Record::new(key, val);
                             let _ = swarm.behaviour_mut().kad.put_record(record, kad::Quorum::One);

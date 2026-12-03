@@ -1,104 +1,103 @@
-# КВ-84 DHT — Децентралізована радіостанція 80-х на Rust та WebRTC
+# AXYCODE DHT — Decentralized 1980s Radio on Rust and WebRTC
 
-Десктопний та веб-трансивер у стилі аматорських КХ/УКХ радіостанцій 1980-х років із **живим голосовим WebRTC-зв’язком без центрального сервера**. Кожен елемент керування на передній панелі реально функціонує: від верньєра налаштування частоти та фільтрів модуляції до шумоподавлювача й аналогового стрілочного S-метра.
+A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **live WebRTC voice and zero central server**. Every front-panel control actually works: from the VFO tuning dial and mode filters to squelch and the analog needle S-meter.
 
-- **Посібник користувача (Українською):** [`USER_GUIDE_UK.md`](./USER_GUIDE_UK.md)
 - **User Guide (English):** [`USER_GUIDE_EN.md`](./USER_GUIDE_EN.md)
-- **Гайд для AI-асистентів / IDE:** [`AGENTS.md`](./AGENTS.md)
+- **AI / IDE assistant guide:** [`AGENTS.md`](./AGENTS.md)
 
 ---
 
-## Можливості
+## Features
 
-- **Максимальна децентралізація (без центрального сервера):**
-  - **Нативний Rust-вузол (`rust-desktop/`):** вбудований `libp2p` (Kademlia DHT + mDNS для автоматичного пошуку в локальній мережі + GossipSub + QUIC/TCP + Noise-шифрування).
-  - **Безсерверне виявлення через WebRTC / Nostr:** клієнтське з’єднання через публічні децентралізовані Nostr-релеї (`trystero`) + Gossip-таблиця активних операторів через `RTCDataChannel`.
-  - **Локальний P2P міст (`BroadcastChannel`):** миттєве WebRTC-з’єднання між вкладками одного комп’ютера навіть без доступу до інтернету.
-  - **Ручний обмін SDP (Manual Offer/Answer):** резервний P2P-канал для прямого з’єднання через будь-який текстовий канал зв’язку.
-- **Реальний аудіо-процесор 80-х років (Web Audio API DSP):**
-  - Смугові фільтри та характер звучання під кожну модуляцію: `USB`, `LSB` (300–2650 Гц), `AM` (теплий тракт із легким насиченням), `FM` (чіткий дискримінатор).
-  - Атмосферний ефірний шум із повільними іоносферними завмираннями (QSB) на КХ-діапазонах.
-  - Реальний **Squelch (шумоподавлювач)**, що закриває тракт нижче порогу сигналу.
-  - Фізично змодельований стрілочний **S-метр / RF PWR** (рівень сигналу в прийомі та модуляція мікрофона під час передачі).
-  - Релейне клацання при натисканні `PTT` (або пробілу), опційний `Roger Beep` та режим самоконтролю `MONI`.
-- **Зручний перебір частот:**
-  - Інерційний верньєр `VFO DIAL` (перетягування по колу, колесо миші, стрілки клавіатури, кнопки кроку).
-  - Клікабельна шкала активності діапазону в VFD-дисплеї: видно всіх операторів у діапазоні, клік миттєво налаштовує станцію на їхню частоту.
-  - Автоматичний сканер `SCAN` (зупиняється, щойно знайде активного оператора).
-  - 4 канали пам’яті (`M1–M4`) зі збереженням у `localStorage`.
+- **Maximum decentralization (no central server):**
+  - **Native Rust node (`rust-desktop/`):** embedded `libp2p` (Kademlia DHT + mDNS for LAN discovery + GossipSub + QUIC/TCP + Noise encryption).
+  - **Serverless discovery via WebRTC / Nostr:** client connections through public decentralized Nostr relays (`trystero`) + operator gossip over `RTCDataChannel`.
+  - **Local P2P bridge (`BroadcastChannel`):** instant WebRTC between tabs on the same machine, even offline.
+  - **Manual SDP exchange (Offer/Answer):** fallback P2P channel for direct pairing over any text channel.
+- **Real 1980s-style audio DSP (Web Audio API):**
+  - Bandpass character per mode: `USB`, `LSB` (300–2650 Hz), `AM` (warm path with light saturation), `FM` (clean discriminator).
+  - Atmospheric band noise with slow ionospheric QSB on HF bands.
+  - Real **Squelch** that closes the RX path below the signal threshold.
+  - Physically modeled needle **S-meter / RF PWR** (RX signal strength and mic modulation on TX).
+  - Relay click on `PTT` (or Space), optional `Roger Beep`, and `MONI` sidetone.
+- **Practical frequency navigation:**
+  - Inertial `VFO DIAL` (circular drag, mouse wheel, arrow keys, step buttons).
+  - Clickable band-activity strip on the VFD: see every operator on the band; click jumps to their frequency.
+  - Automatic `SCAN` (stops when it finds an active operator).
+  - 4 memory channels (`M1–M4`) persisted in `localStorage`.
 
 ---
 
-## Архітектура та структура проєкту
+## Architecture and project layout
 
 ```text
 .
-├── index.html                  # Точка входу веб/Tauri інтерфейсу
-├── package.json                # Залежності фронтенду (React 19, Vite 8, Tailwind v4, trystero)
+├── index.html                  # Web / Tauri UI entry
+├── package.json                # Frontend deps (React 19, Vite 8, Tailwind v4, trystero)
 ├── src/
-│   ├── App.tsx                 # Головна панель трансивера КВ-84 та координація аудіо/P2P
-│   ├── index.css               # Стилі алюмінієвого шасі, VFD-дисплея та клавіш
+│   ├── App.tsx                 # AXYCODE faceplate and audio/P2P coordination
+│   ├── index.css               # Chassis, VFD, and keycap styles
 │   ├── components/
-│   │   ├── AnalogSMeter.tsx    # Стрілочний S-метр / RF PWR на SVG із пружинною фізикою
-│   │   ├── RotaryControls.tsx  # Головний верньєр VFO та потенціометри AF GAIN / SQUELCH
-│   │   ├── VfdDisplay.tsx      # Люмінесцентний дисплей, шкала діапазону та список пірів
-│   │   └── UtilityModals.tsx   # Модальні вікна P2P-мережі та експорту Rust-збірки
+│   │   ├── AnalogSMeter.tsx    # SVG needle S-meter / RF PWR with spring physics
+│   │   ├── RotaryControls.tsx  # Main VFO dial and AF GAIN / SQUELCH pots
+│   │   ├── VfdDisplay.tsx      # Phosphor display, band strip, peer roster
+│   │   └── UtilityModals.tsx   # P2P network and Rust export modals
 │   └── lib/
-│       ├── radioTypes.ts       # Діапазони (40m, 20m, 11m CB, 2m), типи операторів, форматування
-│       ├── radioAudioEngine.ts # Web Audio DSP (фільтри, шум, squelch, мікрофонний компресор)
-│       ├── p2pRadio.ts         # Децентралізований WebRTC-меш (Nostr + BroadcastChannel + Tauri DHT + SDP)
-│       └── rustProjectArchive.ts # Генератор .zip архіву вихідного коду rust-desktop/
-└── rust-desktop/               # Нативний десктопний клієнт на Rust + Tauri v2 + libp2p
-    ├── Cargo.toml              # Конфігурація Rust-крейтів (tauri 2, libp2p 0.54, tokio)
-    ├── build.rs                # Скрипт збірки Tauri
-    ├── tauri.conf.json         # Налаштування бандлів для Windows, macOS, Linux
+│       ├── radioTypes.ts       # Bands (40m, 20m, 11m CB, 2m), operator types, formatting
+│       ├── radioAudioEngine.ts # Web Audio DSP (filters, noise, squelch, mic compressor)
+│       ├── p2pRadio.ts         # Decentralized WebRTC mesh (Nostr + BroadcastChannel + Tauri DHT + SDP)
+│       └── rustProjectArchive.ts # Live .zip export of rust-desktop/ sources
+└── rust-desktop/               # Native desktop client: Rust + Tauri v2 + libp2p
+    ├── Cargo.toml              # Rust crates (tauri 2, libp2p 0.54, tokio)
+    ├── build.rs                # Tauri build script
+    ├── tauri.conf.json         # Bundle settings for Windows, macOS, Linux
     └── src/
-        ├── main.rs             # Tauri-команди та запуск асинхронного DHT-рантайму
-        └── dht_node.rs         # Вузол libp2p (Kademlia DHT + mDNS + GossipSub + QUIC/TCP)
+        ├── main.rs             # Tauri commands and async DHT runtime
+        └── dht_node.rs         # libp2p node (Kademlia DHT + mDNS + GossipSub + QUIC/TCP)
 ```
 
 ---
 
-## Швидкий старт (Веб-версія для розробки)
+## Quick start (web, development)
 
-### Вимоги
-- **Node.js** `>= 20` (рекомендовано `22 LTS`) та `npm`
+### Requirements
+- **Node.js** `>= 20` (recommended `22 LTS`) and `npm`
 
-### Запуск локально
+### Run locally
 
 ```bash
-git clone <URL_ВАШОГО_РЕПОЗИТОРІЮ>
-cd <ПАПКА_ПРОЄКТУ>
+git clone <YOUR_REPOSITORY_URL>
+cd <PROJECT_FOLDER>
 npm install
 npm run dev
 ```
 
-Додаток відкриється на `http://localhost:3000`. Для перевірки голосу без іншого ПК відкрийте дві вкладки браузера: вони автоматично з’єднаються через `BroadcastChannel` + `WebRTC`.
+The app opens at `http://localhost:3000`. To test voice without a second PC, open two browser tabs: they connect automatically via `BroadcastChannel` + `WebRTC`.
 
-### Перевірка типів та продакшн-збірка фронтенду
+### Typecheck and production frontend build
 
 ```bash
 npm run lint
 npm run build
 ```
 
-> **Примітка:** Готовий фронтенд компілюється в папку `dist/`, яку автоматично підхоплює Tauri під час збірки десктопного додатка (`frontendDist: "../dist"`).
+> **Note:** The frontend builds into `dist/`, which Tauri picks up for desktop builds (`frontendDist: "../dist"`).
 
 ---
 
-## Збірка нативного десктопного додатка (Rust + Tauri v2)
+## Building the native desktop app (Rust + Tauri v2)
 
-Перед збіркою для **будь-якої** настільної ОС переконайтеся, що встановлено:
-1. **Rust** (через [rustup.rs](https://rustup.rs)):
+Before building for **any** desktop OS, make sure you have:
+1. **Rust** (via [rustup.rs](https://rustup.rs)):
    ```bash
-   rustc --version   # рекомендовано >= 1.80
+   rustc --version   # recommended >= 1.80
    cargo --version
    ```
 2. **Tauri CLI v2**:
    ```bash
    cargo install tauri-cli --version "^2"
    ```
-3. **Фронтенд-збірка** (виконується в корені репозиторію перед компіляцією Rust):
+3. **Frontend build** (from the repo root before compiling Rust):
    ```bash
    npm install
    npm run build
@@ -106,14 +105,14 @@ npm run build
 
 ---
 
-### 1. Збірка для Windows (Windows 10 / 11, x64 або ARM64)
+### 1. Windows (Windows 10 / 11, x64 or ARM64)
 
-#### Системні залежності:
-1. Встановіть **Microsoft C++ Build Tools** (Visual Studio Installer → робоче навантаження *«Розробка класичних програм на C++» / Desktop development with C++*).
-2. Встановіть **WebView2 Runtime** (у Windows 11 встановлений за замовчуванням; для Windows 10 завантажте з [сайту Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)).
-3. Встановіть **Rust** (`x86_64-pc-windows-msvc`) та **Node.js**.
+#### System dependencies:
+1. Install **Microsoft C++ Build Tools** (Visual Studio Installer → workload *Desktop development with C++*).
+2. Install **WebView2 Runtime** (bundled on Windows 11; on Windows 10 download from [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)).
+3. Install **Rust** (`x86_64-pc-windows-msvc`) and **Node.js**.
 
-#### Команди збірки (PowerShell або Terminal):
+#### Build commands (PowerShell or Terminal):
 ```powershell
 npm install
 npm run build
@@ -121,23 +120,23 @@ cd rust-desktop
 cargo tauri build
 ```
 
-#### Де шукати готовий додаток:
-- Інсталятор **NSIS (`.exe`)**: `rust-desktop\target\release\bundle\nsis\KV-84 DHT Radio_0.1.0_x64-setup.exe`
-- Інсталятор **MSI (`.msi`)**: `rust-desktop\target\release\bundle\msi\KV-84 DHT Radio_0.1.0_x64_en-US.msi`
-- Портативний виконуваний файл: `rust-desktop\target\release\kv84-dht-radio.exe`
+#### Where to find the app:
+- **NSIS installer (`.exe`)**: `rust-desktop\target\release\bundle\nsis\AXYCODE DHT Radio_0.1.0_x64-setup.exe`
+- **MSI installer (`.msi`)**: `rust-desktop\target\release\bundle\msi\AXYCODE DHT Radio_0.1.0_x64_en-US.msi`
+- Portable binary: `rust-desktop\target\release\axycode-dht-radio.exe`
 
 ---
 
-### 2. Збірка для macOS (Apple Silicon M1–M4 та Intel)
+### 2. macOS (Apple Silicon M1–M4 and Intel)
 
-#### Системні залежності:
-1. Встановіть Xcode Command Line Tools:
+#### System dependencies:
+1. Install Xcode Command Line Tools:
    ```bash
    xcode-select --install
    ```
-2. Встановіть Rust та Node.js (наприклад, через Homebrew або офіційні інсталятори).
+2. Install Rust and Node.js (e.g. Homebrew or official installers).
 
-#### Збірка під поточну архітектуру (Apple Silicon або Intel):
+#### Build for the current architecture (Apple Silicon or Intel):
 ```bash
 npm install
 npm run build
@@ -145,7 +144,7 @@ cd rust-desktop
 cargo tauri build
 ```
 
-#### Збірка Universal Binary (працює на обох: Intel + Apple Silicon):
+#### Universal Binary (Intel + Apple Silicon):
 ```bash
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npm install
@@ -154,17 +153,17 @@ cd rust-desktop
 cargo tauri build --target universal-apple-darwin
 ```
 
-#### Де шукати готовий додаток:
-- Образ диска **`.dmg`**: `rust-desktop/target/release/bundle/dmg/KV-84 DHT Radio_0.1.0_aarch64.dmg` (або `universal.dmg`)
-- Пакет **`.app`**: `rust-desktop/target/release/bundle/macos/KV-84 DHT Radio.app`
+#### Where to find the app:
+- **`.dmg` disk image**: `rust-desktop/target/release/bundle/dmg/AXYCODE DHT Radio_0.1.0_aarch64.dmg` (or `universal.dmg`)
+- **`.app` package**: `rust-desktop/target/release/bundle/macos/AXYCODE DHT Radio.app`
 
-> **Примітка щодо macOS Gatekeeper та мікрофона:** якщо збірка не підписана сертифікатом Apple Developer, при першому запуску на іншому Mac може знадобитися клік правою кнопкою → *Відкрити*, або `xattr -cr "/Applications/KV-84 DHT Radio.app"`.
+> **Note on macOS Gatekeeper and the microphone:** if the build is not signed with an Apple Developer certificate, first launch on another Mac may require right-click → *Open*, or `xattr -cr "/Applications/AXYCODE DHT Radio.app"`.
 
 ---
 
-### 3. Збірка для Linux (Ubuntu / Debian, Fedora, Arch)
+### 3. Linux (Ubuntu / Debian, Fedora, Arch)
 
-#### Системні залежності:
+#### System dependencies:
 
 **Ubuntu / Debian:**
 ```bash
@@ -189,7 +188,7 @@ sudo pacman -S --needed \
   appmenu-gtk-module libappindicator-gtk3 librsvg
 ```
 
-#### Команди збірки:
+#### Build commands:
 ```bash
 npm install
 npm run build
@@ -197,21 +196,21 @@ cd rust-desktop
 cargo tauri build
 ```
 
-#### Де шукати готовий додаток:
+#### Where to find the app:
 - **Debian/Ubuntu (`.deb`)**: `rust-desktop/target/release/bundle/deb/`
 - **AppImage (`.AppImage`)**: `rust-desktop/target/release/bundle/appimage/`
 - **RPM (`.rpm`)**: `rust-desktop/target/release/bundle/rpm/`
 
 ---
 
-### Режим розробки десктопного додатка (Hot Dev)
+### Desktop hot-dev mode
 
-Щоб запускати вікно Tauri одночасно з локальним сервером Vite без повної перезбірки `dist/`:
-1. Запустіть веб-сервер у першому терміналі:
+To run the Tauri window alongside the local Vite server without a full `dist/` rebuild:
+1. Start the web server in the first terminal:
    ```bash
    npm run dev
    ```
-2. Тимчасово вкажіть `"devUrl": "http://localhost:3000"` у `rust-desktop/tauri.conf.json` (секція `build`) та запустіть у другому терміналі:
+2. Temporarily set `"devUrl": "http://localhost:3000"` in `rust-desktop/tauri.conf.json` (`build` section) and run in a second terminal:
    ```bash
    cd rust-desktop
    cargo tauri dev
@@ -219,19 +218,19 @@ cargo tauri build
 
 ---
 
-## Інструкція оператора (як користуватися станцією)
+## Operator quick start
 
-1. Натисніть **POWER ON**, щоб подати живлення на трансивер, запустити аудіо-тракт і під’єднатися до децентралізованої мережі.
-2. Вкажіть свій **ПОЗИВНИЙ** у правому верхньому куті (наприклад, `UR5XYZ`).
-3. Оберіть діапазон (**40m**, **20m**, **11m CB**, **2m**) та тип модуляції (**USB / LSB / AM / FM**).
-4. Перебирайте частоти головним верньєром **VFO DIAL** (крутіть мишею, скролом або стрілками `←/→`), клікайте по мітках сигналів на зеленій шкалі в дисплеї або натисніть **SCAN** для автоматичного пошуку співрозмовників.
-5. Відрегулюйте **AF GAIN** (гучність) та **SQUELCH** (поріг шумоподавлювача, щоб прибрати фоновий шум у тиші).
-6. Затисніть кнопку **ТРИМАТИ ДЛЯ РОЗМОВИ (SPACE)** або клавішу **Пробіл**, щоб передавати голос. Увімкніть **MONI**, якщо хочете почути обробку власного голосу через тракт 80-х років.
+1. Click **POWER ON** to power the transceiver, start the audio chain, and join the decentralized mesh.
+2. Set your **CALLSIGN** in the top-right corner (e.g. `W1AW` or `UR5XYZ`).
+3. Choose a band (**40m**, **20m**, **11m CB**, **2m**) and mode (**USB / LSB / AM / FM**).
+4. Tune with the main **VFO DIAL** (drag, scroll, or `←/→`), click signal markers on the green VFD strip, or press **SCAN** to hunt for operators.
+5. Adjust **AF GAIN** (volume) and **SQUELCH** (noise gate threshold to mute static when quiet).
+6. Hold **HOLD TO TALK (SPACE)** or the **Spacebar** to transmit. Enable **MONI** if you want to hear your own voice through the 1980s TX path.
 
 ---
 
-## Часті питання та усунення несправностей
+## FAQ and troubleshooting
 
-- **Інтернет-піри не з’являються на шкалі:** переконайтеся, що станція увімкнена (**POWER ON**), а фаєрвол не блокує вихідні `wss://` WebSocket-з’єднання до публічних Nostr-релеїв або UDP для WebRTC STUN (`stun.l.google.com:19302`). Для роботи без релеїв скористайтеся вікном **P2P Мережа → Пряме P2P з’єднання (Manual SDP)**.
-- **Співрозмовник на іншій частоті не чує вас:** голос через WebRTC мікшується та передається лише операторам, налаштованим на вашу частоту в межах смуги пропускання **±2.5 кГц**.
-- **Не працює мікрофон у браузері / WebView:** перевірте системні дозволи на мікрофон для браузера або додатку `KV-84 DHT Radio` (у Linux/macOS/Windows) і переконайтеся, що веб-версія запущена по `HTTPS` або `localhost`.
+- **Internet peers never appear on the strip:** make sure the station is on (**POWER ON**) and the firewall is not blocking outbound `wss://` WebSockets to public Nostr relays or UDP for WebRTC STUN (`stun.l.google.com:19302`). For relay-less operation use **P2P Network → Direct relay-less P2P (Manual SDP)**.
+- **A peer on another frequency cannot hear you:** WebRTC voice is mixed and sent only to operators tuned within **±2.5 kHz** of your frequency.
+- **Microphone does not work in the browser / WebView:** check OS mic permissions for the browser or the `AXYCODE DHT Radio` app (Linux/macOS/Windows) and ensure the web build runs on `HTTPS` or `localhost`.

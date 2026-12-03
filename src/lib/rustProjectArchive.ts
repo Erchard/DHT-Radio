@@ -25,7 +25,7 @@ export async function downloadRustDesktopZip(): Promise<void> {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'kv84-dht-rust-desktop.zip';
+  a.download = 'axycode-dht-rust-desktop.zip';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

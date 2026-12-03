@@ -342,7 +342,7 @@ export class DecentralizedRadioMesh {
     try {
       const room = joinRoom(
         {
-          appId: 'kv84-dht-radio-v1',
+          appId: 'axycode-dht-radio-v1',
           relayConfig: {
             urls: RELAY_URLS,
             redundancy: 3,
@@ -434,7 +434,7 @@ export class DecentralizedRadioMesh {
 
   private initBroadcastChannel(): void {
     if (typeof BroadcastChannel === 'undefined') return;
-    const bc = new BroadcastChannel('kv84-dht-local-v1');
+    const bc = new BroadcastChannel('axycode-dht-local-v1');
     this.bc = bc;
 
     bc.onmessage = async (event: MessageEvent<BcSignalMessage>) => {
@@ -616,7 +616,7 @@ export class DecentralizedRadioMesh {
   public async acceptManualAnswer(answerCode: string): Promise<void> {
     const decoded = JSON.parse(decodeURIComponent(escape(atob(answerCode.trim()))));
     const pc = this.manualPeers.get(decoded.sessionId);
-    if (!pc) throw new Error('Не знайдено активний запит з’єднання.');
+    if (!pc) throw new Error('No active connection offer found.');
     if (decoded.beacon) {
       this.ingestBeacon(decoded.beacon, `manual:${decoded.sessionId}`, 'local-webrtc', true);
     }

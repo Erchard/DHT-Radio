@@ -1,16 +1,16 @@
-# КВ-84 DHT — Десктопний додаток на Rust (Windows / macOS)
+# AXYCODE DHT — Rust Desktop App (Windows / macOS)
 
-Децентралізована аматорська радіостанція у стилі 1980-х років на базі **Rust + Tauri v2 + libp2p (Kademlia DHT + mDNS + GossipSub) + WebRTC**.
+A decentralized 1980s-style amateur radio transceiver built on **Rust + Tauri v2 + libp2p (Kademlia DHT + mDNS + GossipSub) + WebRTC**.
 
-## Встановлення та збірка з вихідного коду
+## Install and build from source
 
-1. Встановіть Rust: https://rustup.rs
-2. Встановіть Node.js (для збірки фронтенду трансивера): https://nodejs.org
-3. Встановіть Tauri CLI:
+1. Install Rust: https://rustup.rs
+2. Install Node.js (to build the transceiver frontend): https://nodejs.org
+3. Install Tauri CLI:
    ```bash
    cargo install tauri-cli
    ```
-4. Зберіть веб-інтерфейс у корені проєкту та скомпілюйте нативний бінарний файл для Windows або macOS:
+4. Build the web UI at the repo root, then compile the native binary for Windows or macOS:
    ```bash
    npm install
    npm run build
@@ -18,6 +18,6 @@
    cargo tauri build
    ```
 
-Готовий інсталятор з'явиться у:
-- **Windows**: `rust-desktop/target/release/bundle/msi/` та `nsis/`
-- **macOS**: `rust-desktop/target/release/bundle/dmg/` та `macos/KV-84 DHT Radio.app`
+The finished installer appears under:
+- **Windows**: `rust-desktop/target/release/bundle/msi/` and `nsis/`
+- **macOS**: `rust-desktop/target/release/bundle/dmg/` and `macos/AXYCODE DHT Radio.app`

@@ -19,11 +19,11 @@ import {
   STEP_OPTIONS_KHZ,
 } from './lib/radioTypes';
 
-const STORAGE_CALLSIGN = 'kv84_callsign_v1';
-const STORAGE_MEMORIES = 'kv84_memories_v1';
+const STORAGE_CALLSIGN = 'axycode_callsign_v1';
+const STORAGE_MEMORIES = 'axycode_memories_v1';
 
 function getOrCreateOperatorId(): string {
-  const key = 'kv84_operator_id_session';
+  const key = 'axycode_operator_id_session';
   const existing = sessionStorage.getItem(key);
   if (existing) return existing;
   const fresh =
@@ -267,7 +267,7 @@ export default function App() {
 
     const stream = await audio.ensureMicrophone();
     if (!stream) {
-      setMicError('Немає доступу до мікрофона. Дозвольте мікрофон у браузері для передачі.');
+      setMicError('Microphone access denied. Allow the microphone in your browser to transmit.');
       return;
     }
     setMicError(null);
@@ -399,7 +399,7 @@ export default function App() {
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
           <Radio className="w-4 h-4 text-amber-400" />
           <span className="font-display font-bold tracking-wider text-sm text-zinc-100">
-            КВ-84 DHT
+            AXYCODE DHT
           </span>
         </div>
 
@@ -409,7 +409,7 @@ export default function App() {
             onClick={() => setNetworkModalOpen(true)}
             className="hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            P2P Мережа ({powered ? netStats.directPeers : 0})
+            P2P Network ({powered ? netStats.directPeers : 0})
           </button>
           <button
             type="button"
@@ -422,7 +422,7 @@ export default function App() {
 
         <div className="flex items-center gap-2 shrink-0">
           <label htmlFor="callsign-input" className="text-[11px] font-mono text-zinc-400 hidden sm:inline">
-            ПОЗИВНИЙ:
+            CALLSIGN:
           </label>
           <input
             id="callsign-input"
@@ -431,7 +431,7 @@ export default function App() {
             value={callsign}
             onChange={(e) => setCallsign(e.target.value.toUpperCase())}
             className="w-24 px-2 py-1 rounded bg-[#14171c] border border-[#2f3542] font-mono text-xs font-bold text-amber-300 text-center uppercase focus:outline-none focus:border-amber-400"
-            title="Ваш радіоаматорський позивний"
+            title="Your amateur radio callsign"
           />
         </div>
       </header>
@@ -458,7 +458,7 @@ export default function App() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2c313c] pb-3 mb-5 px-2">
           <div className="flex items-baseline gap-3">
             <h1 className="font-display text-base sm:text-lg font-bold tracking-[0.14em] text-zinc-100">
-              КВ-84 ТРАНСИВЕР
+              AXYCODE TRANSCEIVER
             </h1>
             <span className="font-mono text-[11px] text-zinc-400">
               HF/VHF WEBRTC-DHT · ALL MODE
@@ -466,7 +466,7 @@ export default function App() {
           </div>
           <div className="font-mono text-[11px] text-zinc-400 tabular-nums">
             {powered
-              ? `РЕЛЕЇ: ${netStats.relaysConnected}/${netStats.relaysTotal} · ПІРИ: ${netStats.directPeers}`
+              ? `RELAYS: ${netStats.relaysConnected}/${netStats.relaysTotal} · PEERS: ${netStats.directPeers}`
               : 'STANDBY'}
           </div>
         </div>
@@ -531,7 +531,7 @@ export default function App() {
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
                       : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
                   }`}
-                  title="Прослуховування власного сигналу передачі"
+                  title="Monitor your own transmit audio (sidetone)"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                   MONI
@@ -545,7 +545,7 @@ export default function App() {
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                       : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
                   }`}
-                  title="Тональний сигнал завершення передачі (Roger Beep)"
+                  title="End-of-transmission tone (roger beep)"
                 >
                   ROGER
                 </button>
@@ -566,7 +566,7 @@ export default function App() {
                       ? 'bg-red-500/25 text-red-300 border-red-500/50'
                       : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
                   }`}
-                  title="Фіксація режиму передачі без утримання кнопки"
+                  title="Lock transmit on without holding PTT"
                 >
                   TX LOCK
                 </button>
@@ -597,12 +597,12 @@ export default function App() {
                 {transmitting ? (
                   <>
                     <Mic className="w-5 h-5" />
-                    В ЕФІРІ · ПЕРЕДАЧА (PTT)
+                    ON THE AIR · TRANSMIT (PTT)
                   </>
                 ) : (
                   <>
                     <MicOff className="w-5 h-5 text-zinc-400" />
-                    ТРИМАТИ ДЛЯ РОЗМОВИ (SPACE)
+                    HOLD TO TALK (SPACE)
                   </>
                 )}
               </button>
@@ -649,7 +649,7 @@ export default function App() {
                 {/* BAND Row */}
                 <div>
                   <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
-                    ДІАПАЗОН (BAND)
+                    BAND
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {BAND_ORDER.map((id) => {
@@ -676,7 +676,7 @@ export default function App() {
                 {/* MODE Row */}
                 <div>
                   <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
-                    МОДУЛЯЦІЯ (MODE)
+                    MODE
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {(['USB', 'LSB', 'AM', 'FM'] as RadioMode[]).map((m) => {
@@ -704,7 +704,7 @@ export default function App() {
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex-1 min-w-[180px]">
                     <div className="font-display text-[11px] font-semibold tracking-wider text-zinc-400 mb-1.5">
-                      КРОК (STEP кГц)
+                      STEP (kHz)
                     </div>
                     <div className="grid grid-cols-5 gap-1.5">
                       {STEP_OPTIONS_KHZ.map((s) => (
@@ -736,7 +736,7 @@ export default function App() {
                     }`}
                   >
                     <Scan className="w-3.5 h-3.5" />
-                    {scanning ? 'СТОП' : 'SCAN'}
+                    {scanning ? 'STOP' : 'SCAN'}
                   </button>
                 </div>
 
@@ -744,11 +744,11 @@ export default function App() {
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="font-display text-[11px] font-semibold tracking-wider text-zinc-400">
-                      КАНАЛИ ПАМ’ЯТІ (MEMORY)
+                      MEMORY CHANNELS
                     </span>
                     {memWriteArmed && (
                       <span className="font-mono text-[10px] text-amber-300">
-                        Оберіть M1–M4 для запису
+                        Select M1–M4 to store
                       </span>
                     )}
                   </div>
@@ -792,16 +792,16 @@ export default function App() {
         stats={netStats}
         operators={operators}
         onCreateOffer={async () => {
-          if (!meshRef.current) throw new Error('Станція вимкнена.');
+          if (!meshRef.current) throw new Error('Station powered off.');
           const res = await meshRef.current.createManualOffer();
           return res.code;
         }}
         onAcceptOffer={async (code) => {
-          if (!meshRef.current) throw new Error('Станція вимкнена.');
+          if (!meshRef.current) throw new Error('Station powered off.');
           return meshRef.current.acceptManualOfferAndCreateAnswer(code);
         }}
         onAcceptAnswer={async (code) => {
-          if (!meshRef.current) throw new Error('Станція вимкнена.');
+          if (!meshRef.current) throw new Error('Station powered off.');
           await meshRef.current.acceptManualAnswer(code);
         }}
         onTuneToOperator={tuneToOperator}

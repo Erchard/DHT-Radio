@@ -1,14 +1,14 @@
 # AGENTS.md — Developer & AI Coding Assistant Context
 
-This document provides complete architectural context, invariants, and extension guidelines for AI coding assistants (Cursor, Claude Code, Windsurf, Copilot, Zed, Gemini CLI, etc.) continuing development on **КВ-84 DHT**.
+This document provides complete architectural context, invariants, and extension guidelines for AI coding assistants (Cursor, Claude Code, Windsurf, Copilot, Zed, Gemini CLI, etc.) continuing development on **AXYCODE DHT**.
 
 ---
 
 ## 1. Project Identity & Core Philosophy
 
-**КВ-84 DHT** is a decentralized 1980s-style amateur radio voice transceiver with zero central server.
-- **UI Language:** Ukrainian (`uk`), using authentic amateur radio terminology (`ПОЗИВНИЙ`, `ДІАПАЗОН`, `МОДУЛЯЦІЯ`, `ШУМОДАВ`, `ПЕРЕДАЧА`).
-- **Design & UX Invariant ("Нічого зайвого, лише те що реально функціонує"):**
+**AXYCODE DHT** is a decentralized 1980s-style amateur radio voice transceiver with zero central server.
+- **UI Language:** English (`en`), using authentic amateur radio terminology (`CALLSIGN`, `BAND`, `MODE`, `SQUELCH`, `TRANSMIT` / `PTT`).
+- **Design & UX Invariant ("Nothing extra — only what actually works"):**
   - Do **NOT** add decorative switches, dummy meters, fake status tickers, chatbots, or video streams.
   - Every knob, button, meter, and display segment MUST map directly to real audio DSP, WebRTC media routing, or decentralized peer discovery.
 - **No Fake Peers / No Simulations:**
@@ -31,9 +31,9 @@ This document provides complete architectural context, invariants, and extension
     - Synthesized hardware audio: `playTuningTick()`, `playRelayClick(txOn)`, `playRogerBeep()`.
     - `tickMeterAndSquelch(activeOperatorsOnFreq, anyRemoteTx)` computes live RMS for `AnalogSMeter` and controls `squelchGate`.
   - `src/lib/p2pRadio.ts`: `DecentralizedRadioMesh` class — multi-transport serverless WebRTC mesh:
-    1. **Nostr (`trystero` v0.27):** `joinRoom({ appId: 'kv84-dht-radio-v1', relayConfig: { urls: RELAY_URLS, redundancy: 3 }, rtcConfig: { iceServers } }, 'ether-global-mesh')`. Uses `room.makeAction('beacon')`, `room.makeAction('gossip')`, `room.addStream(...)`, `room.onPeerStream(...)`.
+    1. **Nostr (`trystero` v0.27):** `joinRoom({ appId: 'axycode-dht-radio-v1', relayConfig: { urls: RELAY_URLS, redundancy: 3 }, rtcConfig: { iceServers } }, 'ether-global-mesh')`. Uses `room.makeAction('beacon')`, `room.makeAction('gossip')`, `room.addStream(...)`, `room.onPeerStream(...)`.
        - **Important `trystero` v0.27 API rule:** `action.send(data, { target: peerId })` expects a `SendOptions` object as its second parameter, NOT a bare string!
-    2. **Local tabs (`BroadcastChannel('kv84-dht-local-v1')`):** Deterministic initiator (`this.operatorId > msg.from`) prevents WebRTC offer glare.
+    2. **Local tabs (`BroadcastChannel('axycode-dht-local-v1')`):** Deterministic initiator (`this.operatorId > msg.from`) prevents WebRTC offer glare.
     3. **Manual SDP Exchange:** `createManualOffer()`, `acceptManualOfferAndCreateAnswer()`, `acceptManualAnswer()` for zero-relay / airgapped connections.
     4. **Tauri Native Bridge (`window.__TAURI__`):** Invokes `dht_broadcast_beacon` and listens for `dht:beacon` events emitted by Rust.
     - Deduplicates peers by `operatorId`, preferring `local-webrtc` over `nostr-webrtc`.
@@ -47,7 +47,7 @@ This document provides complete architectural context, invariants, and extension
 ### Rust Desktop Backend (`/rust-desktop`)
 - **Runtime:** Tauri v2 (`tauri = "2"`, `withGlobalTauri: true` in `rust-desktop/tauri.conf.json`) + `tokio`.
 - **Networking:** `libp2p = "0.54"` with `kad` (Kademlia DHT), `mdns`, `gossipsub`, `identify`, `noise`, `yamux`, `tcp`, `quic`, `dns`.
-- `rust-desktop/src/dht_node.rs`: Runs the `Swarm` event loop, subscribes to `kv84-dht-beacons-v1` and `kv84-dht-webrtc-sig-v1` GossipSub topics, stores frequency records in Kademlia (`/kv84/freq/<band>/<freq_khz>`), auto-dials mDNS-discovered LAN peers, and emits `dht:beacon` / `dht:signal` / `dht:ready` events to the Tauri WebView.
+- `rust-desktop/src/dht_node.rs`: Runs the `Swarm` event loop, subscribes to `axycode-dht-beacons-v1` and `axycode-dht-webrtc-sig-v1` GossipSub topics, stores frequency records in Kademlia (`/axycode/freq/<band>/<freq_khz>`), auto-dials mDNS-discovered LAN peers, and emits `dht:beacon` / `dht:signal` / `dht:ready` events to the Tauri WebView.
 - `rust-desktop/src/main.rs`: Exposes Tauri commands `dht_broadcast_beacon`, `dht_send_webrtc_signal`, `dht_dial_multiaddr`.
 
 ---

@@ -62,7 +62,7 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
             ---.---.-
           </div>
           <p className="text-xs font-mono text-zinc-600">
-            ЖИВЛЕННЯ ВИМКНЕНО · НАТИСНІТЬ POWER
+            POWER OFF · PRESS POWER
           </p>
         </div>
       ) : (
@@ -112,8 +112,8 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
             </div>
 
             <div className="text-right font-mono text-xs text-emerald-300/80 tabular-nums shrink-0">
-              <div>В ЕФІРІ: {operatorsInBand.length}</div>
-              <div className="text-emerald-500/80">НА ЧАСТОТІ: {operatorsOnFreq.length}</div>
+              <div>ON BAND: {operatorsInBand.length}</div>
+              <div className="text-emerald-500/80">ON FREQ: {operatorsOnFreq.length}</div>
             </div>
           </div>
 
@@ -208,7 +208,7 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
                     </div>
                     <div className="flex items-center gap-2 shrink-0 text-[11px] text-emerald-400/80">
                       <span>
-                        {op.transmitting ? 'ПЕРЕДАЄ ГОЛОС' : 'НА ПРИЙОМІ'}
+                        {op.transmitting ? 'TRANSMITTING' : 'RECEIVING'}
                       </span>
                     </div>
                   </div>
@@ -218,8 +218,8 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-emerald-400/70">
                 <span>
                   {operatorsInBand.length > 0
-                    ? 'На цій частоті тиша · Оберіть сигнал на шкалі вище або SCAN'
-                    : 'Частота вільна · Чекаємо на операторів у P2P DHT-мережі'}
+                    ? 'No signal on this frequency · Pick a blip on the strip above or SCAN'
+                    : 'Frequency clear · Waiting for operators on the P2P DHT mesh'}
                 </span>
                 {operatorsInBand.length > 0 && (
                   <button
@@ -227,7 +227,7 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
                     onClick={() => onTuneToOperator(operatorsInBand[0])}
                     className="text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer whitespace-nowrap"
                   >
-                    Перейти до {operatorsInBand[0].callsign}
+                    Tune to {operatorsInBand[0].callsign}
                   </button>
                 )}
               </div>

@@ -67,7 +67,7 @@ export const AnalogSMeter: React.FC<AnalogSMeterProps> = ({
       <svg
         viewBox="0 0 260 120"
         className="w-full h-full"
-        aria-label="Аналоговий S-метр та вимірювач потужності"
+        aria-label="Analog S-meter and RF power meter"
       >
         {/* S-Meter top arc */}
         <path

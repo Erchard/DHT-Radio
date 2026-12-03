@@ -64,5 +64,5 @@ fn main() {
             dht_dial_multiaddr
         ])
         .run(tauri::generate_context!())
-        .expect("error while running KV-84 DHT Radio");
+        .expect("error while running AXYCODE DHT Radio");
 }
