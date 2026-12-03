@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'export',
+  basePath: '/hc',
   images: { unoptimized: true },
   trailingSlash: true,
   // Keep transpile for workspace packages

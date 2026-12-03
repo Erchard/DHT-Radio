@@ -7,7 +7,7 @@ This document provides complete architectural context, invariants, and extension
 ## 1. Project Identity & Core Philosophy
 
 **AXYCODE DHT** is a decentralized 1980s-style amateur radio voice transceiver with zero central signaling database.
-- **Live site:** `https://axygate.com/` (Pro) and `https://axygate.com/free/` (Free)
+- **Live site:** `https://axygate.com/` (commercial RadioApp / AXYGATE PTG), `https://axygate.com/free/` (Free mesh), `https://axygate.com/hc/` (HC Quantum)
 - **UI Language:** English (`en`), using authentic amateur radio terminology (`CALLSIGN`, `BAND`, `MODE`, `SQUELCH`, `TRANSMIT` / `PTT`).
 - **Design & UX Invariant ("Nothing extra — only what actually works"):**
   - Do **NOT** add decorative switches, dummy meters, fake status tickers, chatbots, or video streams.
@@ -31,9 +31,10 @@ This document provides complete architectural context, invariants, and extension
   - `packages/policy-ports` — `IdentityPort` / `MediaGatePort` / `DiscoveryPort` / `ReportPort` + `createNullPolicy()`.
   - `packages/radio-core` — DSP, mesh transport, UI kit, `RadioApp` (accepts `ProductRuntime`).
 - **Apps:**
-  - `apps/hc` → https://axygate.com/ (AXYGATE HC QUANTUM UI + Go/LiveKit control plane). Build output: `dist/`.
+  - `apps/commercial` → https://axygate.com/ (AXYGATE PTG RadioApp + moderated mesh). Build output: `dist/`.
   - `apps/free` → https://axygate.com/free/ (`FREE_MESH_CONFIG`, NullPolicy). Build output: `dist/free/` with Vite `base: '/free/'`.
-  - `packages/hc-ui`, `packages/hc-contracts`, `services/core` — HC only; never imported by Free.
+  - `apps/hc` → https://axygate.com/hc/ (AXYGATE HC QUANTUM UI + Go/LiveKit). Build output: `dist/hc/`.
+  - `packages/hc-ui`, `packages/hc-contracts`, `services/core` — HC only; never imported by Free or commercial RadioApp.
 - **Scripts:** `npm run dev` (HC), `dev:free`, `build` / `build:site` (HC then Free into one `dist/`), `lint` (includes `scripts/check-boundaries.mjs`), `test:hc-api`.
 - **Isolation ADR:** [`docs/hc/ADR-001-free-vs-hc-isolation.md`](docs/hc/ADR-001-free-vs-hc-isolation.md).
 

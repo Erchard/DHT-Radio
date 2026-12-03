@@ -2,8 +2,9 @@
 
 A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **live WebRTC voice and zero central signaling server**. Every front-panel control actually works: from the VFO tuning dial and mode filters to squelch and the analog needle S-meter.
 
-- **Live web (Pro):** [https://axygate.com/](https://axygate.com/)
+- **Live web (Pro / AXYGATE PTG):** [https://axygate.com/](https://axygate.com/)
 - **Live web (Free):** [https://axygate.com/free/](https://axygate.com/free/)
+- **Live web (HC Quantum):** [https://axygate.com/hc/](https://axygate.com/hc/)
 - **User Guide (English):** [`USER_GUIDE_EN.md`](./USER_GUIDE_EN.md)
 - **AI / IDE assistant guide:** [`AGENTS.md`](./AGENTS.md)
 - **CW Morse beacon station:** [`morse-station/`](./morse-station/)
@@ -70,7 +71,7 @@ Production stack on the VPS:
 
 | Component | Role |
 |---|---|
-| Nginx + Let's Encrypt | Serves `dist/` — HC at `/`, Free at `/free/` |
+| Nginx + Let's Encrypt | Serves `dist/` — commercial RadioApp at `/`, Free at `/free/`, HC at `/hc/` |
 | `coturn` | STUN `3478`, TURN UDP/TCP `3478`, TURNS TLS `5349` |
 | `axycode-morse-station` | systemd CW beacon peer on **20m** (random frequency each restart) |
 
