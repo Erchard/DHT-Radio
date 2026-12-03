@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  build:
+  free:
+    name: Free mesh
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,13 +15,52 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Install
-        run: npm install --legacy-peer-deps
-      - name: Boundary + typecheck
-        run: npm run lint
-      - name: Build site (Pro at / + Free at /free/)
-        run: npm run build
-      - name: Verify outputs
-        run: |
+      - run: npm install --legacy-peer-deps
+      - run: npm run check:boundaries
+      - run: npm run lint -w @axycode/radio-types
+      - run: npm run lint -w @axycode/policy-ports
+      - run: npm run lint -w @axycode/radio-core
+      - run: npm run lint -w @axycode/free
+      - run: npm run build:free
+      - name: Verify free output
+        run: test -f dist/free/index.html
+
+  hc:
+    name: AXYGATE HC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+      - run: npm install --legacy-peer-deps
+      - run: npm run check:boundaries
+      - run: npm run lint -w @axycode/hc-contracts
+      - run: npm run lint -w @axycode/hc-ui
+      - run: npm run lint -w @axycode/hc
+      - run: npm run build:hc
+      - name: Verify HC output
+        run: test -f dist/index.html
+      - name: Go services test
+        working-directory: services/core
+        run: go test ./...
+
+  site:
+    name: Combined site artifact
+    needs: [free, hc]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm install --legacy-peer-deps
+      - run: npm run build:site
+      - run: |
           test -f dist/index.html
           test -f dist/free/index.html

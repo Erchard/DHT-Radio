@@ -8,17 +8,20 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @axycode/commercial",
-    "dev:commercial": "npm run dev -w @axycode/commercial",
+    "dev": "npm run dev -w @axycode/hc",
+    "dev:hc": "npm run dev -w @axycode/hc",
+    "dev:commercial": "npm run dev -w @axycode/hc",
     "dev:free": "npm run dev -w @axycode/free",
     "build": "npm run build:site",
-    "build:commercial": "npm run build -w @axycode/commercial",
+    "build:hc": "npm run build -w @axycode/hc",
+    "build:commercial": "npm run build:hc",
     "build:free": "npm run build -w @axycode/free",
-    "build:site": "npm run build:commercial && npm run build:free",
+    "build:site": "npm run build:hc && npm run build:free",
     "build:all": "npm run build:site",
-    "lint": "npm run check:boundaries && npm run lint -w @axycode/radio-types && npm run lint -w @axycode/policy-ports && npm run lint -w @axycode/radio-core && npm run lint -w @axycode/free && npm run lint -w @axycode/commercial",
+    "lint": "npm run check:boundaries && npm run lint -w @axycode/radio-types && npm run lint -w @axycode/policy-ports && npm run lint -w @axycode/radio-core && npm run lint -w @axycode/free && npm run lint -w @axycode/hc-contracts && npm run lint -w @axycode/hc-ui && npm run lint -w @axycode/hc",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "preview": "npm run preview -w @axycode/commercial",
+    "test:hc-api": "cd services/core && go test ./...",
+    "preview": "npm run preview -w @axycode/hc",
     "clean": "node -e \"try { require('fs').rmSync('dist',{recursive:true,force:true}) } catch {}\""
   },
   "engines": {

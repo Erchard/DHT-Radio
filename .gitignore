@@ -7,3 +7,12 @@ coverage/
 .env*
 !.env.example
 server/
+
+*.db
+services/core/hc.db
+apps/hc/.next/
+apps/hc/out/
+
+
+apps/hc/tsconfig.tsbuildinfo
+

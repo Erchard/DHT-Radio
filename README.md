@@ -38,26 +38,26 @@ A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **li
 
 ## Architecture and project layout
 
-npm workspaces monorepo: **shared policy-agnostic core** + two apps (free anonymous mesh vs commercial moderated). Core improvements land once in `packages/*` and ship to both products; commercial policy never enters the free app.
+npm workspaces monorepo: Free anonymous mesh + AXYGATE HC. Free radio packages never import HC; HC never uses RadioApp/Nostr.
 
 ```text
 .
 ├── package.json                # Workspaces root (dev/build/lint orchestrator)
-├── apps/
-│   ├── commercial/             # Site root (/) — moderated Pro → dist/
-│   └── free/                   # /free/ — NullPolicy anonymous mesh → dist/free/
-├── packages/
-│   ├── radio-types/            # Bands, modes, operator types
-│   ├── policy-ports/           # Identity / MediaGate / Discovery / Report interfaces
-│   └── radio-core/             # DSP, mesh, UI, RadioApp(runtime)
-├── morse-station/              # Free-mesh CW beacon (Playwright + systemd)
-└── rust-desktop/               # Native desktop client: Rust + Tauri v2 + libp2p
+├── apps/hc/                    # Site root (/) — AXYGATE HC QUANTUM → dist/
+├── apps/free/                  # /free/ — NullPolicy anonymous mesh → dist/free/
+├── packages/radio-*            # Free only (DSP, mesh, RadioApp)
+├── packages/hc-*               # HC only (contracts, QUANTUM UI)
+├── services/core/              # HC Go API (floor, identity, reports, media tokens)
+├── docs/hc/                    # Isolation ADR + P0 scope
+├── morse-station/              # Free-mesh CW beacon
+└── rust-desktop/               # Native desktop (Free stack)
 ```
 
 ```bash
-npm run dev              # Pro (commercial) on :3000
+npm run dev              # HC on :3000
 npm run dev:free         # Free on :3001
-npm run build            # site: Pro → dist/ + Free → dist/free/
+npm run build            # HC → dist/ + Free → dist/free/
+npm run test:hc-api      # Go floor/API tests
 ```
 
 > `server/` on the VPS (ops notes / secrets) is gitignored and not part of the public tree.
@@ -70,7 +70,7 @@ Production stack on the VPS:
 
 | Component | Role |
 |---|---|
-| Nginx + Let's Encrypt | Serves `dist/` — Pro at `/`, Free at `/free/` |
+| Nginx + Let's Encrypt | Serves `dist/` — HC at `/`, Free at `/free/` |
 | `coturn` | STUN `3478`, TURN UDP/TCP `3478`, TURNS TLS `5349` |
 | `axycode-morse-station` | systemd CW beacon peer on **20m** (random frequency each restart) |
 

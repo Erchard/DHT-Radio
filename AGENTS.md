@@ -31,9 +31,11 @@ This document provides complete architectural context, invariants, and extension
   - `packages/policy-ports` — `IdentityPort` / `MediaGatePort` / `DiscoveryPort` / `ReportPort` + `createNullPolicy()`.
   - `packages/radio-core` — DSP, mesh transport, UI kit, `RadioApp` (accepts `ProductRuntime`).
 - **Apps:**
-  - `apps/commercial` → https://axygate.com/ (`COMMERCIAL_MESH_CONFIG`, moderated). Build output: `dist/`.
+  - `apps/hc` → https://axygate.com/ (AXYGATE HC QUANTUM UI + Go/LiveKit control plane). Build output: `dist/`.
   - `apps/free` → https://axygate.com/free/ (`FREE_MESH_CONFIG`, NullPolicy). Build output: `dist/free/` with Vite `base: '/free/'`.
-- **Scripts:** `npm run dev` (Pro), `dev:free`, `build` / `build:site` (Pro then Free into one `dist/`), `lint` (includes `scripts/check-boundaries.mjs`).
+  - `packages/hc-ui`, `packages/hc-contracts`, `services/core` — HC only; never imported by Free.
+- **Scripts:** `npm run dev` (HC), `dev:free`, `build` / `build:site` (HC then Free into one `dist/`), `lint` (includes `scripts/check-boundaries.mjs`), `test:hc-api`.
+- **Isolation ADR:** [`docs/hc/ADR-001-free-vs-hc-isolation.md`](docs/hc/ADR-001-free-vs-hc-isolation.md).
 
 ### Frontend (`packages/radio-core` + `apps/*`)
 - **Framework:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`).
