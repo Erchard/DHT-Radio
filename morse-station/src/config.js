@@ -8,14 +8,16 @@ const BANDS = {
 const BAND_ORDER = ['40m', '20m', '11m', '2m'];
 
 function randomTune() {
-  const bandId = BAND_ORDER[Math.floor(Math.random() * BAND_ORDER.length)];
-  const band = BANDS[bandId];
+  // Keep CW beacon on 20m so SCAN / band strip discovery stays practical.
+  // Frequency within the band is randomized on each service start.
+  const bandId = process.env.STATION_BAND || '20m';
+  const band = BANDS[bandId] || BANDS['20m'];
   const minStep = Math.ceil(band.minKhz / band.stepKhz);
   const maxStep = Math.floor(band.maxKhz / band.stepKhz);
   const freqKhz =
     (minStep + Math.floor(Math.random() * (maxStep - minStep + 1))) * band.stepKhz;
   return {
-    bandId,
+    bandId: BANDS[bandId] ? bandId : '20m',
     freqKhz,
     mode: band.mode,
   };
