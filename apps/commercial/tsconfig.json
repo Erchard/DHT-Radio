@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@axycode/radio-types": ["../../packages/radio-types/src/index.ts"],
+      "@axycode/policy-ports": ["../../packages/policy-ports/src/index.ts"],
+      "@axycode/radio-core": ["../../packages/radio-core/src/index.ts"]
+    }
+  },
+  "include": ["src", "../../packages/radio-core/src", "../../packages/radio-types/src", "../../packages/policy-ports/src"]
+}

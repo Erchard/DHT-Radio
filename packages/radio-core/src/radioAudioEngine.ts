@@ -1,4 +1,4 @@
-import { BandId, BANDS, RadioMode } from './radioTypes';
+import { BandId, BANDS, RadioMode } from '@axycode/radio-types';
 
 interface RemoteStreamNodes {
   source: MediaStreamAudioSourceNode;

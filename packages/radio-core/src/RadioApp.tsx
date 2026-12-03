@@ -1,42 +1,38 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Power, Radio, Scan, Volume2 } from 'lucide-react';
-import { AnalogSMeter } from './components/AnalogSMeter';
-import { PotKnob, VfoDial } from './components/RotaryControls';
-import { NetworkModal, RustDesktopModal } from './components/UtilityModals';
-import { VfdDisplay } from './components/VfdDisplay';
-import { DecentralizedRadioMesh } from './lib/p2pRadio';
-import { RadioAudioEngine } from './lib/radioAudioEngine';
 import {
   BANDS,
   BAND_ORDER,
   BandId,
   DEFAULT_MEMORIES,
-  generateDefaultCallsign,
   generateRandomTune,
   MemoryChannel,
   NetworkStats,
   RadioMode,
   RemoteOperator,
   STEP_OPTIONS_KHZ,
-} from './lib/radioTypes';
+} from '@axycode/radio-types';
+import { AnalogSMeter } from './components/AnalogSMeter';
+import { PotKnob, VfoDial } from './components/RotaryControls';
+import { NetworkModal, RustDesktopModal } from './components/UtilityModals';
+import { VfdDisplay } from './components/VfdDisplay';
+import { DecentralizedRadioMesh } from './p2pRadio';
+import type { ProductRuntime } from './productRuntime';
+import { RadioAudioEngine } from './radioAudioEngine';
 
-const STORAGE_CALLSIGN = 'axycode_callsign_v1';
-const STORAGE_MEMORIES = 'axycode_memories_v1';
-
-function getOrCreateOperatorId(): string {
-  const key = 'axycode_operator_id_session';
-  const existing = sessionStorage.getItem(key);
-  if (existing) return existing;
-  const fresh =
-    typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  sessionStorage.setItem(key, fresh);
-  return fresh;
+export interface RadioAppProps {
+  runtime: ProductRuntime;
 }
 
-export default function App() {
-  const operatorIdRef = useRef<string>(getOrCreateOperatorId());
+export default function RadioApp({ runtime }: RadioAppProps) {
+  const { policy, mesh: meshConfig, storagePrefix, displayName, productId, productTabs } =
+    runtime;
+  const memoriesKey = `${storagePrefix}_memories_v1`;
+
+  const operatorIdRef = useRef<string>(policy.identity.getOperatorId());
+  const policyRef = useRef(policy);
+  policyRef.current = policy;
+
   const audioRef = useRef<RadioAudioEngine | null>(null);
   const meshRef = useRef<DecentralizedRadioMesh | null>(null);
   const meterLevelRef = useRef<number>(0);
@@ -59,13 +55,11 @@ export default function App() {
   const [memWriteArmed, setMemWriteArmed] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
 
-  const [callsign, setCallsign] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_CALLSIGN) || generateDefaultCallsign();
-  });
+  const [callsign, setCallsign] = useState<string>(() => policy.identity.getCallsign());
 
   const [memories, setMemories] = useState<MemoryChannel[]>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_MEMORIES);
+      const raw = localStorage.getItem(memoriesKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length === 4) return parsed;
@@ -76,9 +70,13 @@ export default function App() {
     return DEFAULT_MEMORIES;
   });
 
-  const [operators, setOperators] = useState<RemoteOperator[]>([]);
+  const [rawOperators, setRawOperators] = useState<RemoteOperator[]>([]);
+  const operators = useMemo(
+    () => policy.discovery.filterOperators(rawOperators),
+    [policy, rawOperators]
+  );
   const [netStats, setNetStats] = useState<NetworkStats>({
-    relaysTotal: 4,
+    relaysTotal: meshConfig.relayUrls.length,
     relaysConnected: 0,
     directPeers: 0,
     knownOperators: 0,
@@ -88,14 +86,13 @@ export default function App() {
   const [networkModalOpen, setNetworkModalOpen] = useState(false);
   const [rustModalOpen, setRustModalOpen] = useState(false);
 
-  // Save callsign & memories
   useEffect(() => {
-    localStorage.setItem(STORAGE_CALLSIGN, callsign);
-  }, [callsign]);
+    policy.identity.setCallsign(callsign);
+  }, [callsign, policy.identity]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_MEMORIES, JSON.stringify(memories));
-  }, [memories]);
+    localStorage.setItem(memoriesKey, JSON.stringify(memories));
+  }, [memories, memoriesKey]);
 
   // Derived operators in current band & tuned frequency (±2.5 kHz passband)
   const operatorsInBand = useMemo(
@@ -188,7 +185,7 @@ export default function App() {
       await audioRef.current?.powerOff();
       audioRef.current = null;
       remoteStreamsRef.current.clear();
-      setOperators([]);
+      setRawOperators([]);
       setPowered(false);
       return;
     }
@@ -213,17 +210,30 @@ export default function App() {
         transmitting: false,
       },
       {
-        onOperatorsChange: (ops) => setOperators(ops),
+        onOperatorsChange: (ops) => setRawOperators(ops),
         onStreamChange: (peerKey, stream) => {
-          if (stream) {
+          void (async () => {
+            if (!stream) {
+              remoteStreamsRef.current.delete(peerKey);
+              audioRef.current?.removeRemoteStream(peerKey);
+              return;
+            }
+            const decision = await policyRef.current.mediaGate.allowRemoteStream({
+              operatorId: peerKey,
+              callsign: peerKey,
+              peerKey,
+            });
+            if (decision === 'deny') {
+              remoteStreamsRef.current.delete(peerKey);
+              audioRef.current?.removeRemoteStream(peerKey);
+              return;
+            }
             remoteStreamsRef.current.set(peerKey, stream);
-          } else {
-            remoteStreamsRef.current.delete(peerKey);
-            audioRef.current?.removeRemoteStream(peerKey);
-          }
+          })();
         },
         onStatsChange: (stats) => setNetStats(stats),
-      }
+      },
+      meshConfig
     );
     meshRef.current = mesh;
     mesh.start(audio.getOutboundStream());
@@ -266,6 +276,12 @@ export default function App() {
     setScanning(false);
     const audio = audioRef.current;
     if (!audio) return;
+
+    const gate = await policyRef.current.mediaGate.allowTransmit();
+    if (gate === 'deny') {
+      setMicError('Transmit blocked by station policy.');
+      return;
+    }
 
     const stream = await audio.ensureMicrophone();
     if (!stream) {
@@ -401,8 +417,43 @@ export default function App() {
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
           <Radio className="w-4 h-4 text-amber-400" />
           <span className="font-display font-bold tracking-wider text-sm text-zinc-100">
-            AXYCODE DHT
+            {displayName}
           </span>
+          {productTabs && productTabs.length > 0 ? (
+            <div
+              className="flex items-center rounded border border-[#2f3542] bg-[#12151a] p-0.5 text-[10px] font-mono uppercase tracking-wider"
+              role="tablist"
+              aria-label="Product"
+            >
+              {productTabs.map((tab) => {
+                const active = tab.id === productId;
+                return active ? (
+                  <span
+                    key={tab.id}
+                    role="tab"
+                    aria-selected="true"
+                    className="px-2 py-0.5 rounded bg-[#2a3140] text-amber-300"
+                  >
+                    {tab.label}
+                  </span>
+                ) : (
+                  <a
+                    key={tab.id}
+                    role="tab"
+                    aria-selected="false"
+                    href={tab.href}
+                    className="px-2 py-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors"
+                  >
+                    {tab.label}
+                  </a>
+                );
+              })}
+            </div>
+          ) : productId === 'commercial' ? (
+            <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 border border-[#3a404e] px-1.5 py-0.5 rounded">
+              Moderated
+            </span>
+          ) : null}
         </div>
 
         <nav className="flex items-center gap-5 text-xs font-medium text-zinc-400">
@@ -460,7 +511,7 @@ export default function App() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2c313c] pb-3 mb-5 px-2">
           <div className="flex items-baseline gap-3">
             <h1 className="font-display text-base sm:text-lg font-bold tracking-[0.14em] text-zinc-100">
-              AXYCODE TRANSCEIVER
+              {displayName.toUpperCase()}
             </h1>
             <span className="font-mono text-[11px] text-zinc-400">
               HF/VHF WEBRTC-DHT · ALL MODE

@@ -1,6 +1,7 @@
 import { getRelaySockets, joinRoom } from 'trystero';
 import type { Room, SendOptions } from '@trystero-p2p/core/types';
-import { BandId, NetworkStats, RadioMode, RemoteOperator } from './radioTypes';
+import { BandId, NetworkStats, RadioMode, RemoteOperator } from '@axycode/radio-types';
+import type { MeshConfig } from './meshConfig';
 
 export interface LocalBeaconState {
   operatorId: string;
@@ -33,31 +34,6 @@ type BcSignalMessage =
   | { type: 'beacon'; from: string; beacon: BeaconPayload }
   | { type: 'bye'; from: string };
 
-const RELAY_URLS = [
-  'wss://relay.damus.io',
-  'wss://nos.lol',
-  'wss://relay.snort.social',
-  'wss://relay.primal.net',
-];
-
-const ICE_SERVERS: RTCIceServer[] = [
-  // Self-hosted STUN/TURN on axygate.com — required for mobile / strict NAT / firewalls
-  {
-    urls: [
-      'stun:axygate.com:3478',
-      'turn:axygate.com:3478?transport=udp',
-      'turn:axygate.com:3478?transport=tcp',
-      'turns:axygate.com:5349?transport=tcp',
-    ],
-    username: 'axycode',
-    credential: '32496a89b164e8c3550d3681',
-  },
-  // Public STUN fallbacks (discovery only; no relay)
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-];
-
 type TauriGlobal = {
   core?: {
     invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -69,6 +45,7 @@ type TauriGlobal = {
 
 export class DecentralizedRadioMesh {
   private operatorId: string;
+  private meshConfig: MeshConfig;
   private room: Room | null = null;
   private sendBeaconAction: ((data: BeaconPayload, options?: SendOptions) => Promise<void>) | null = null;
   private sendGossipAction: ((data: GossipPayload, options?: SendOptions) => Promise<void>) | null = null;
@@ -101,13 +78,15 @@ export class DecentralizedRadioMesh {
       onOperatorsChange: (ops: RemoteOperator[]) => void;
       onStreamChange: (peerKey: string, stream: MediaStream | null) => void;
       onStatsChange: (stats: NetworkStats) => void;
-    }
+    },
+    meshConfig: MeshConfig
   ) {
     this.operatorId = operatorId;
     this.localState = initialState;
     this.onOperatorsChange = callbacks.onOperatorsChange;
     this.onStreamChange = callbacks.onStreamChange;
     this.onStatsChange = callbacks.onStatsChange;
+    this.meshConfig = meshConfig;
   }
 
   private getTauri(): TauriGlobal | null {
@@ -354,14 +333,14 @@ export class DecentralizedRadioMesh {
     try {
       const room = joinRoom(
         {
-          appId: 'kv84-dht-radio-v1', // temporary: match AI Studio mesh for connectivity test
+          appId: this.meshConfig.appId,
           relayConfig: {
-            urls: RELAY_URLS,
+            urls: this.meshConfig.relayUrls,
             redundancy: 3,
           },
-          rtcConfig: { iceServers: ICE_SERVERS },
+          rtcConfig: { iceServers: this.meshConfig.iceServers },
         },
-        'ether-global-mesh'
+        this.meshConfig.roomId
       );
 
       this.room = room;
@@ -446,7 +425,7 @@ export class DecentralizedRadioMesh {
 
   private initBroadcastChannel(): void {
     if (typeof BroadcastChannel === 'undefined') return;
-    const bc = new BroadcastChannel('axycode-dht-local-v1');
+    const bc = new BroadcastChannel(this.meshConfig.broadcastChannelName);
     this.bc = bc;
 
     bc.onmessage = async (event: MessageEvent<BcSignalMessage>) => {
@@ -498,7 +477,7 @@ export class DecentralizedRadioMesh {
   }
 
   private createLocalPc(remoteOpId: string): RTCPeerConnection {
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: this.meshConfig.iceServers });
     this.localPeers.set(remoteOpId, pc);
 
     if (this.outboundStream) {
@@ -565,7 +544,7 @@ export class DecentralizedRadioMesh {
   /** Serverless airgapped P2P fallback: generate copyable base64 SDP offer */
   public async createManualOffer(): Promise<{ sessionId: string; code: string }> {
     const sessionId = Math.random().toString(36).slice(2, 8);
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: this.meshConfig.iceServers });
     this.manualPeers.set(sessionId, pc);
 
     if (this.outboundStream) {
@@ -595,7 +574,7 @@ export class DecentralizedRadioMesh {
   public async acceptManualOfferAndCreateAnswer(offerCode: string): Promise<string> {
     const decoded = JSON.parse(decodeURIComponent(escape(atob(offerCode.trim()))));
     const sessionId: string = decoded.sessionId || Math.random().toString(36).slice(2, 8);
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: this.meshConfig.iceServers });
     this.manualPeers.set(sessionId, pc);
 
     if (this.outboundStream) {
@@ -688,7 +667,7 @@ export class DecentralizedRadioMesh {
   }
 
   private emitStats(): void {
-    let relaysTotal = RELAY_URLS.length;
+    let relaysTotal = this.meshConfig.relayUrls.length;
     let relaysConnected = 0;
     try {
       const sockets = getRelaySockets();

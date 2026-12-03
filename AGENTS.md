@@ -7,7 +7,7 @@ This document provides complete architectural context, invariants, and extension
 ## 1. Project Identity & Core Philosophy
 
 **AXYCODE DHT** is a decentralized 1980s-style amateur radio voice transceiver with zero central signaling database.
-- **Live site:** `https://axygate.com`
+- **Live site:** `https://axygate.com/` (Pro) and `https://axygate.com/free/` (Free)
 - **UI Language:** English (`en`), using authentic amateur radio terminology (`CALLSIGN`, `BAND`, `MODE`, `SQUELCH`, `TRANSMIT` / `PTT`).
 - **Design & UX Invariant ("Nothing extra — only what actually works"):**
   - Do **NOT** add decorative switches, dummy meters, fake status tickers, chatbots, or video streams.
@@ -24,32 +24,38 @@ This document provides complete architectural context, invariants, and extension
 
 ## 2. Tech Stack & Directory Layout
 
-### Frontend (`/` & `/src`)
+### Monorepo (npm workspaces)
+- **Invariant:** free product is canonical; commercial is a policy overlay. Core never imports `apps/*`. Commercial changes must not constrain free.
+- **Packages:**
+  - `packages/radio-types` — bands, modes, `RemoteOperator`, `generateRandomTune()`, etc.
+  - `packages/policy-ports` — `IdentityPort` / `MediaGatePort` / `DiscoveryPort` / `ReportPort` + `createNullPolicy()`.
+  - `packages/radio-core` — DSP, mesh transport, UI kit, `RadioApp` (accepts `ProductRuntime`).
+- **Apps:**
+  - `apps/commercial` → https://axygate.com/ (`COMMERCIAL_MESH_CONFIG`, moderated). Build output: `dist/`.
+  - `apps/free` → https://axygate.com/free/ (`FREE_MESH_CONFIG`, NullPolicy). Build output: `dist/free/` with Vite `base: '/free/'`.
+- **Scripts:** `npm run dev` (Pro), `dev:free`, `build` / `build:site` (Pro then Free into one `dist/`), `lint` (includes `scripts/check-boundaries.mjs`).
+
+### Frontend (`packages/radio-core` + `apps/*`)
 - **Framework:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`).
-- **Fonts:** `Chakra Petch` (hardware silkscreen labels), `IBM Plex Sans` (UI copy), `JetBrains Mono` (tabular VFD numerals & telemetry) loaded in `index.html` and configured in `src/index.css`.
+- **Fonts:** `Chakra Petch` (hardware silkscreen labels), `IBM Plex Sans` (UI copy), `JetBrains Mono` (tabular VFD numerals & telemetry) loaded in each app `index.html` and configured in `packages/radio-core/src/styles/index.css`.
 - **Key Modules:**
-  - `src/lib/radioTypes.ts`: Band limits (`40m`, `20m`, `11m`, `2m`), modes (`USB`, `LSB`, `AM`, `FM`), step sizes, `RemoteOperator`, `NetworkStats`, `MemoryChannel`, `generateDefaultCallsign()`, `generateRandomTune()`.
-  - `src/lib/radioAudioEngine.ts`: `RadioAudioEngine` class — pure Web Audio API DSP graph:
+  - `packages/radio-types`: Band limits (`40m`, `20m`, `11m`, `2m`), modes (`USB`, `LSB`, `AM`, `FM`), step sizes, `RemoteOperator`, `NetworkStats`, `MemoryChannel`, `generateDefaultCallsign()`, `generateRandomTune()`.
+  - `packages/radio-core/src/radioAudioEngine.ts`: `RadioAudioEngine` class — pure Web Audio API DSP graph:
     - RX path: atmospheric pink/white static + QSB LFO + remote `MediaStreamAudioSourceNode`s → `detuneFilter` → `rxBus` → `rxBandpass` → `rxHighcut` → `rxSaturation` (`WaveShaperNode`) → `squelchGate` → `masterGain`.
     - TX path: `getUserMedia` → highpass (280 Hz) → lowpass (3000 Hz) → `DynamicsCompressorNode` → `micGateGain` (gated by PTT) → `txDestination` (`MediaStreamAudioDestinationNode` sent over WebRTC) + optional `micMonitorGain` (`MONI`).
     - Synthesized hardware audio: `playTuningTick()`, `playRelayClick(txOn)`, `playRogerBeep()`.
     - `tickMeterAndSquelch(activeOperatorsOnFreq, anyRemoteTx)` computes live RMS for `AnalogSMeter` and controls `squelchGate`.
-  - `src/lib/p2pRadio.ts`: `DecentralizedRadioMesh` class — multi-transport serverless WebRTC mesh:
-    1. **Nostr (`trystero` v0.27):** `joinRoom({ appId: 'kv84-dht-radio-v1', relayConfig: { urls: RELAY_URLS, redundancy: 3 }, rtcConfig: { iceServers } }, 'ether-global-mesh')`.
-       - **Current `appId`:** `kv84-dht-radio-v1` (kept for compatibility with legacy AI Studio deployments). Changing it splits the mesh.
+  - `packages/radio-core/src/p2pRadio.ts`: `DecentralizedRadioMesh` — mesh config injected via `MeshConfig` (`appId`, `roomId`, `broadcastChannelName`, ICE, relays).
+    1. **Nostr (`trystero` v0.27):** free uses `appId: 'kv84-dht-radio-v1'` + `ether-global-mesh`; commercial uses `axycode-commercial-radio-v1` + `commercial-moderated-mesh` (isolated).
        - Uses `room.makeAction('beacon')`, `room.makeAction('gossip')`, `room.addStream(...)`, `room.onPeerStream(...)`.
        - **Important `trystero` v0.27 API rule:** `action.send(data, { target: peerId })` expects a `SendOptions` object as its second parameter, NOT a bare string!
-       - **ICE:** includes self-hosted `axygate.com` STUN/TURN/TURNS plus public STUN fallbacks.
-    2. **Local tabs (`BroadcastChannel('axycode-dht-local-v1')`):** Deterministic initiator (`this.operatorId > msg.from`) prevents WebRTC offer glare.
-    3. **Manual SDP Exchange:** `createManualOffer()`, `acceptManualOfferAndCreateAnswer()`, `acceptManualAnswer()` for zero-relay / airgapped connections.
-    4. **Tauri Native Bridge (`window.__TAURI__`):** Invokes `dht_broadcast_beacon` and listens for `dht:beacon` events emitted by Rust.
-    - Deduplicates peers by `operatorId`, preferring `local-webrtc` over `nostr-webrtc`.
-  - `src/lib/rustProjectArchive.ts`: Uses Vite `?raw` imports of `/rust-desktop/**` + `jszip` to bundle a live downloadable ZIP in the browser. If you add/rename files in `rust-desktop/`, update `rustProjectArchive.ts` accordingly.
-  - `src/components/AnalogSMeter.tsx`: Spring-damped SVG needle gauge driven at 60fps via `levelRef` (`requestAnimationFrame`).
-  - `src/components/RotaryControls.tsx`: `VfoDial` (circular pointer-capture drag, wheel, keyboard arrows) and `PotKnob` (vertical drag + wheel).
-  - `src/components/VfdDisplay.tsx`: Recessed phosphor readout, clickable band spectrum (`operatorsInBand`), and current frequency operator roster (`operatorsOnFreq`).
-  - `src/components/UtilityModals.tsx`: `NetworkModal` and `RustDesktopModal`.
-  - `src/App.tsx`: Top-level radio state, Spacebar PTT handling (guards against `INPUT`/`TEXTAREA` focus), frequency passband matching (`Math.abs(op.freqKhz - currentFreq) <= 2.5`), `SCAN` interval, random initial VFO via `generateRandomTune()`.
+       - **ICE:** includes self-hosted `axygate.com` STUN/TURN/TURNS plus public STUN fallbacks (shared media infra only).
+    2. **Local tabs (`BroadcastChannel`):** name comes from `MeshConfig.broadcastChannelName`. Deterministic initiator prevents WebRTC offer glare.
+    3. **Manual SDP Exchange:** `createManualOffer()`, `acceptManualOfferAndCreateAnswer()`, `acceptManualAnswer()`.
+    4. **Tauri Native Bridge (`window.__TAURI__`):** Invokes `dht_broadcast_beacon` and listens for `dht:beacon`.
+  - `packages/radio-core/src/RadioApp.tsx`: Shared faceplate; apps inject `ProductRuntime` (policy + mesh + branding).
+  - `packages/radio-core/src/rustProjectArchive.ts`: Vite `?raw` imports of `/rust-desktop/**` + `jszip`.
+  - Components: `AnalogSMeter`, `RotaryControls`, `VfdDisplay`, `UtilityModals`.
 
 ### Morse beacon station (`/morse-station`)
 - Isolated Node package + Playwright Chromium headless peer.
@@ -75,9 +81,11 @@ This document provides complete architectural context, invariants, and extension
 
 1. **Always verify TypeScript and Vite builds after edits:**
    ```bash
-   npm run lint   # runs tsc --noEmit
-   npm run build  # runs vite build -> dist/
+   npm run lint        # boundaries + tsc across workspaces
+   npm run build       # free app -> dist/
+   npm run build:all   # free + commercial
    ```
+
 2. **Verify Rust changes locally when Rust toolchain is available:**
    ```bash
    cd rust-desktop && cargo check

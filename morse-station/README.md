@@ -37,7 +37,7 @@ npm start
 
 ## Tune in
 
-1. Open https://axygate.com → **POWER ON**
+1. Open https://axygate.com/free/ → **POWER ON** (CW beacon is on the free mesh)
 2. Switch to band **20m**
 3. Open **P2P Network** or use **SCAN** and look for callsign **`AXYCW`**
 4. Click **Tune** / the spectrum blip — you must be within **±2.5 kHz** to hear CW

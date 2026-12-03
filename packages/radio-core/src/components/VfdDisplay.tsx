@@ -5,7 +5,7 @@ import {
   formatFreqMhz,
   RadioMode,
   RemoteOperator,
-} from '../lib/radioTypes';
+} from '@axycode/radio-types';
 
 interface VfdDisplayProps {
   powered: boolean;

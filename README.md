@@ -2,7 +2,8 @@
 
 A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **live WebRTC voice and zero central signaling server**. Every front-panel control actually works: from the VFO tuning dial and mode filters to squelch and the analog needle S-meter.
 
-- **Live web radio:** [https://axygate.com](https://axygate.com)
+- **Live web (Pro):** [https://axygate.com/](https://axygate.com/)
+- **Live web (Free):** [https://axygate.com/free/](https://axygate.com/free/)
 - **User Guide (English):** [`USER_GUIDE_EN.md`](./USER_GUIDE_EN.md)
 - **AI / IDE assistant guide:** [`AGENTS.md`](./AGENTS.md)
 - **CW Morse beacon station:** [`morse-station/`](./morse-station/)
@@ -37,25 +38,26 @@ A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **li
 
 ## Architecture and project layout
 
+npm workspaces monorepo: **shared policy-agnostic core** + two apps (free anonymous mesh vs commercial moderated). Core improvements land once in `packages/*` and ship to both products; commercial policy never enters the free app.
+
 ```text
 .
-├── index.html                  # Web / Tauri UI entry
-├── package.json                # Frontend deps (React 19, Vite 8, Tailwind v4, trystero)
-├── src/
-│   ├── App.tsx                 # AXYCODE faceplate and audio/P2P coordination
-│   ├── index.css               # Chassis, VFD, and keycap styles
-│   ├── components/
-│   │   ├── AnalogSMeter.tsx    # SVG needle S-meter / RF PWR with spring physics
-│   │   ├── RotaryControls.tsx  # Main VFO dial and AF GAIN / SQUELCH pots
-│   │   ├── VfdDisplay.tsx      # Phosphor display, band strip, peer roster
-│   │   └── UtilityModals.tsx   # P2P network and Rust export modals
-│   └── lib/
-│       ├── radioTypes.ts       # Bands, random tune helper, operator types
-│       ├── radioAudioEngine.ts # Web Audio DSP
-│       ├── p2pRadio.ts         # Mesh (Nostr + BroadcastChannel + Tauri DHT + SDP + TURN)
-│       └── rustProjectArchive.ts
-├── morse-station/              # Isolated always-on CW beacon peer (Playwright + systemd)
+├── package.json                # Workspaces root (dev/build/lint orchestrator)
+├── apps/
+│   ├── commercial/             # Site root (/) — moderated Pro → dist/
+│   └── free/                   # /free/ — NullPolicy anonymous mesh → dist/free/
+├── packages/
+│   ├── radio-types/            # Bands, modes, operator types
+│   ├── policy-ports/           # Identity / MediaGate / Discovery / Report interfaces
+│   └── radio-core/             # DSP, mesh, UI, RadioApp(runtime)
+├── morse-station/              # Free-mesh CW beacon (Playwright + systemd)
 └── rust-desktop/               # Native desktop client: Rust + Tauri v2 + libp2p
+```
+
+```bash
+npm run dev              # Pro (commercial) on :3000
+npm run dev:free         # Free on :3001
+npm run build            # site: Pro → dist/ + Free → dist/free/
 ```
 
 > `server/` on the VPS (ops notes / secrets) is gitignored and not part of the public tree.
@@ -68,7 +70,7 @@ Production stack on the VPS:
 
 | Component | Role |
 |---|---|
-| Nginx + Let's Encrypt | Serves the Vite `dist/` SPA at https://axygate.com |
+| Nginx + Let's Encrypt | Serves `dist/` — Pro at `/`, Free at `/free/` |
 | `coturn` | STUN `3478`, TURN UDP/TCP `3478`, TURNS TLS `5349` |
 | `axycode-morse-station` | systemd CW beacon peer on **20m** (random frequency each restart) |
 
@@ -78,10 +80,12 @@ Web UI deploy (on the VPS, after `git pull`):
 cd ~/apps/DHT-Radio
 git pull
 npm install --legacy-peer-deps
-npm run build
+npm run build   # Pro → dist/ + Free → dist/free/
 sudo rsync -a --delete dist/ /var/www/axycode-radio/
 sudo systemctl reload nginx
 ```
+
+Nginx must SPA-fallback both `/` → `/index.html` and `/free/` → `/free/index.html` (see `server/deploy-web.sh`).
 
 Morse station control:
 
@@ -100,7 +104,7 @@ sudo systemctl status coturn
 
 ### Mesh compatibility note
 
-Trystero `appId` is currently **`kv84-dht-radio-v1`** so operators on https://axygate.com and legacy AI Studio builds share one mesh room. Changing `appId` splits the network.
+Free mesh Trystero `appId` is **`kv84-dht-radio-v1`** (shared with legacy AI Studio). Pro uses a separate `axycode-commercial-radio-v1` room — the products do not see each other on the air.
 
 ---
 
@@ -266,7 +270,7 @@ To run the Tauri window alongside the local Vite server without a full `dist/` r
 
 ## Operator quick start
 
-1. Open [https://axygate.com](https://axygate.com) (or local `npm run dev`).
+1. Open [https://axygate.com/](https://axygate.com/) for Pro, or [https://axygate.com/free/](https://axygate.com/free/) for the anonymous Free mesh (use the **Pro | Free** tabs).
 2. Click **POWER ON** to power the transceiver, start the audio chain, and join the decentralized mesh.
 3. Confirm / edit your **CALLSIGN** (random default on first visit; saved in `localStorage`).
 4. You start on a **random band/frequency** — use **SCAN**, the spectrum strip, or **P2P Network → Tune** to find others (including CW beacon `AXYCW` on **20m**).

@@ -2,7 +2,9 @@
 
 Welcome to **AXYCODE DHT** — a serverless, decentralized voice radio transceiver styled after 1980s amateur HF/VHF hardware.
 
-- **Live radio:** [https://axygate.com](https://axygate.com)
+- **Pro (moderated):** [https://axygate.com/](https://axygate.com/)
+- **Free (anonymous):** [https://axygate.com/free/](https://axygate.com/free/)
+- Switch products with the **Pro | Free** tabs in the top bar.
 - **Production HTTPS + STUN/TURN** are already configured for mobile/CGNAT networks.
 
 > **Panel silkscreen:** Faceplate labels use classic international amateur radio English (`CALLSIGN`, `BAND`, `MODE`, `STEP`, `MEMORY CHANNELS`). Every control and its exact on-screen label is explained below.
@@ -13,7 +15,7 @@ Welcome to **AXYCODE DHT** — a serverless, decentralized voice radio transceiv
 
 If you are launching the transceiver for the first time and want to get on the air immediately, follow these 5 steps:
 
-1. **Open the radio:** Go to [https://axygate.com](https://axygate.com) (HTTPS is required for microphone access).
+1. **Open the radio:** Go to [https://axygate.com/free/](https://axygate.com/free/) for the free mesh, or [https://axygate.com/](https://axygate.com/) for Pro (HTTPS is required for microphone access).
 2. **Set your Callsign:** A random callsign is prefilled on first visit. Edit the **`CALLSIGN:`** field in the top-right corner if you want a custom handle (up to 10 characters, e.g. `W1AW` or `UR5XYZ`).
 3. **Turn the Radio On:** Click **`POWER ON`** on the left panel. The phosphor VFD display and warm amber analog S-meter will light up, and you will hear subtle atmospheric radio static. Your VFO starts on a **random band/frequency** so operators spread across the spectrum.
 4. **Find an Online Operator:**

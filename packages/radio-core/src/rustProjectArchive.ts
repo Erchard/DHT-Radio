@@ -1,10 +1,10 @@
 import JSZip from 'jszip';
-import cargoToml from '../../rust-desktop/Cargo.toml?raw';
-import buildRs from '../../rust-desktop/build.rs?raw';
-import tauriConf from '../../rust-desktop/tauri.conf.json?raw';
-import mainRs from '../../rust-desktop/src/main.rs?raw';
-import dhtNodeRs from '../../rust-desktop/src/dht_node.rs?raw';
-import readmeMd from '../../rust-desktop/README.md?raw';
+import cargoToml from '../../../rust-desktop/Cargo.toml?raw';
+import buildRs from '../../../rust-desktop/build.rs?raw';
+import tauriConf from '../../../rust-desktop/tauri.conf.json?raw';
+import mainRs from '../../../rust-desktop/src/main.rs?raw';
+import dhtNodeRs from '../../../rust-desktop/src/dht_node.rs?raw';
+import readmeMd from '../../../rust-desktop/README.md?raw';
 
 export async function downloadRustDesktopZip(): Promise<void> {
   const zip = new JSZip();

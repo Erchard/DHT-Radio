@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, Download, X } from 'lucide-react';
-import { NetworkStats, RemoteOperator } from '../lib/radioTypes';
-import { downloadRustDesktopZip, RUST_DHT_PREVIEW } from '../lib/rustProjectArchive';
+import { NetworkStats, RemoteOperator } from '@axycode/radio-types';
+import { downloadRustDesktopZip, RUST_DHT_PREVIEW } from '../rustProjectArchive';
 
 interface NetworkModalProps {
   open: boolean;
