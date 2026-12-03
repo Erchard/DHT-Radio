@@ -342,7 +342,7 @@ export class DecentralizedRadioMesh {
     try {
       const room = joinRoom(
         {
-          appId: 'axycode-dht-radio-v1',
+          appId: 'kv84-dht-radio-v1', // temporary: match AI Studio mesh for connectivity test
           relayConfig: {
             urls: RELAY_URLS,
             redundancy: 3,

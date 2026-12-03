@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AXYCODE Morse Station</title>
+  </head>
+  <body>
+    <pre id="log">booting…</pre>
+    <script type="module">
+      import { joinRoom } from 'https://esm.run/trystero@0.27.0';
+
+      const cfg = window.__STATION_CONFIG__;
+      const logEl = document.getElementById('log');
+      const log = (msg) => {
+        const line = `[${new Date().toISOString()}] ${msg}`;
+        console.log(line);
+        logEl.textContent = `${line}\n` + logEl.textContent.slice(0, 4000);
+      };
+
+      const MORSE = {
+        A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.',
+        H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.',
+        O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-',
+        V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..',
+        0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-',
+        5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.',
+      };
+
+      function buildBeacon(transmitting) {
+        return {
+          operatorId: cfg.operatorId,
+          callsign: cfg.callsign,
+          bandId: cfg.bandId,
+          freqKhz: cfg.freqKhz,
+          mode: cfg.mode,
+          transmitting: Boolean(transmitting),
+          ts: Date.now(),
+        };
+      }
+
+      function createMorseStream({ message, wpm, toneHz, loopGapMs }) {
+        const ctx = new AudioContext();
+        const dest = ctx.createMediaStreamDestination();
+        const master = ctx.createGain();
+        master.gain.value = 0.35;
+        master.connect(dest);
+
+        const unit = 1.2 / Math.max(5, wpm); // seconds
+        const words = message
+          .toUpperCase()
+          .replace(/[^A-Z0-9 ]+/g, ' ')
+          .trim()
+          .split(/\s+/);
+
+        const scheduleCycle = (startAt) => {
+          let t = startAt;
+          const tone = (seconds) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.frequency.value = toneHz;
+            osc.type = 'sine';
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(1, t + 0.004);
+            g.gain.setValueAtTime(1, t + Math.max(0.008, seconds - 0.004));
+            g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(t);
+            osc.stop(t + seconds + 0.01);
+            t += seconds;
+          };
+          const silence = (seconds) => {
+            t += seconds;
+          };
+
+          for (let wi = 0; wi < words.length; wi++) {
+            const word = words[wi];
+            for (let ci = 0; ci < word.length; ci++) {
+              const code = MORSE[word[ci]];
+              if (!code) continue;
+              for (let si = 0; si < code.length; si++) {
+                tone(code[si] === '.' ? unit : unit * 3);
+                if (si < code.length - 1) silence(unit);
+              }
+              if (ci < word.length - 1) silence(unit * 3);
+            }
+            if (wi < words.length - 1) silence(unit * 7);
+          }
+          silence(Math.max(unit, loopGapMs / 1000));
+          return t;
+        };
+
+        let next = ctx.currentTime + 0.05;
+        const pump = () => {
+          // Keep ~8s of schedule ahead
+          while (next < ctx.currentTime + 8) {
+            next = scheduleCycle(next);
+          }
+        };
+        pump();
+        setInterval(pump, 1000);
+
+        return { stream: dest.stream, ctx };
+      }
+
+      async function main() {
+        log(`station ${cfg.callsign} @ ${cfg.bandId} ${cfg.freqKhz} ${cfg.mode}`);
+        log(`message: ${cfg.message}`);
+
+        await new AudioContext().resume().catch(() => {});
+        const audio = createMorseStream({
+          message: cfg.message,
+          wpm: cfg.wpm,
+          toneHz: cfg.toneHz,
+          loopGapMs: cfg.loopGapMs,
+        });
+        // Ensure audio graph runs in headless Chromium
+        await audio.ctx.resume();
+
+        const room = joinRoom(
+          {
+            appId: cfg.appId,
+            identity: 'none',
+            relayConfig: {
+              urls: cfg.relays,
+              redundancy: Math.min(3, cfg.relays.length),
+              warnOnRelayFailure: false,
+            },
+            rtcConfig: { iceServers: cfg.iceServers },
+          },
+          cfg.roomId
+        );
+
+        const beaconAction = room.makeAction('beacon');
+        const gossipAction = room.makeAction('gossip');
+        const sendBeacon = () =>
+          beaconAction.send(buildBeacon(true)).catch((e) => log(`beacon err: ${e.message || e}`));
+
+        room.onPeerJoin(({ peerId }) => {
+          log(`peer joined ${peerId}`);
+          beaconAction.send(buildBeacon(true), { target: peerId }).catch(() => {});
+          room.addStream(audio.stream, { target: peerId }).catch((e) =>
+            log(`addStream target err: ${e.message || e}`)
+          );
+        });
+        room.onPeerLeave(({ peerId }) => log(`peer left ${peerId}`));
+        room.onError((err) => log(`room error ${err?.code || ''} ${err?.message || err}`));
+        beaconAction.onMessage(() => {});
+        gossipAction.onMessage(() => {});
+
+        await room.addStream(audio.stream);
+        sendBeacon();
+        setInterval(sendBeacon, cfg.beaconIntervalMs);
+        log('on air');
+        window.__STATION_READY__ = true;
+      }
+
+      main().catch((err) => {
+        log(`fatal: ${err?.stack || err}`);
+        window.__STATION_ERROR__ = String(err?.stack || err);
+      });
+    </script>
+  </body>
+</html>

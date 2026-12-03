@@ -1,0 +1,17 @@
+{
+  "name": "axycode-morse-station",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Standalone AXYCODE Morse CW beacon station for the DHT radio mesh",
+  "scripts": {
+    "start": "node src/index.js",
+    "postinstall": "npx playwright install chromium"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright": "^1.57.0"
+  }
+}

@@ -121,6 +121,27 @@ export function generateDefaultCallsign(): string {
   return `${prefix}${s1}${s2}${s3}`;
 }
 
+/** Random band + in-band frequency for first-time VFO (not persisted). */
+export function generateRandomTune(): {
+  bandId: BandId;
+  freqKhz: number;
+  mode: RadioMode;
+  stepKhz: number;
+} {
+  const bandId = BAND_ORDER[Math.floor(Math.random() * BAND_ORDER.length)];
+  const band = BANDS[bandId];
+  const step = band.defaultStepKhz;
+  const minStep = Math.ceil(band.minKhz / step);
+  const maxStep = Math.floor(band.maxKhz / step);
+  const freqKhz = (minStep + Math.floor(Math.random() * (maxStep - minStep + 1))) * step;
+  return {
+    bandId,
+    freqKhz: Math.round(freqKhz * 10) / 10,
+    mode: band.defaultMode,
+    stepKhz: step,
+  };
+}
+
 export function bandForFrequency(freqKhz: number): BandId {
   for (const id of BAND_ORDER) {
     const b = BANDS[id];

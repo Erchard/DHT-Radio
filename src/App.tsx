@@ -12,6 +12,7 @@ import {
   BandId,
   DEFAULT_MEMORIES,
   generateDefaultCallsign,
+  generateRandomTune,
   MemoryChannel,
   NetworkStats,
   RadioMode,
@@ -42,10 +43,11 @@ export default function App() {
   const remoteStreamsRef = useRef<Map<string, MediaStream>>(new Map());
 
   const [powered, setPowered] = useState(false);
-  const [bandId, setBandId] = useState<BandId>('20m');
-  const [freqKhz, setFreqKhz] = useState<number>(BANDS['20m'].defaultKhz);
-  const [mode, setMode] = useState<RadioMode>(BANDS['20m'].defaultMode);
-  const [stepKhz, setStepKhz] = useState<number>(BANDS['20m'].defaultStepKhz);
+  const [initialTune] = useState(() => generateRandomTune());
+  const [bandId, setBandId] = useState<BandId>(initialTune.bandId);
+  const [freqKhz, setFreqKhz] = useState<number>(initialTune.freqKhz);
+  const [mode, setMode] = useState<RadioMode>(initialTune.mode);
+  const [stepKhz, setStepKhz] = useState<number>(initialTune.stepKhz);
 
   const [volume, setVolume] = useState<number>(0.72);
   const [squelch, setSquelch] = useState<number>(0.22);

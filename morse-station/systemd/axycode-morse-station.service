@@ -1,0 +1,22 @@
+﻿[Unit]
+Description=AXYCODE Morse CW beacon station (DHT radio mesh peer)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arsen
+Group=arsen
+WorkingDirectory=/home/arsen/apps/DHT-Radio/morse-station
+Environment=NODE_ENV=production
+EnvironmentFile=/home/arsen/apps/DHT-Radio/morse-station/.env
+ExecStart=/home/arsen/.nvm/versions/node/v22.23.5/bin/node src/index.js
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
