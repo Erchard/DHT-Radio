@@ -1,0 +1,28 @@
+[package]
+name = "kv84-dht-radio"
+version = "0.1.0"
+edition = "2021"
+description = "Decentralized 1980s-style amateur radio transceiver in Rust with libp2p Kademlia DHT and WebRTC voice"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures = "0.3"
+libp2p = { version = "0.54", features = [
+  "tokio",
+  "kad",
+  "mdns",
+  "gossipsub",
+  "noise",
+  "yamux",
+  "tcp",
+  "quic",
+  "dns",
+  "identify",
+  "macros"
+] }

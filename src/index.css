@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Chakra Petch", sans-serif;
+  --font-sans: "IBM Plex Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0b0d10;
+    color: #e5e7eb;
+    overflow-x: hidden;
+  }
+}
+
+/* Brushed dark anodized aluminum chassis texture */
+.chassis-brushed {
+  background-color: #1a1d23;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #232730 0%, #171a20 50%, #13161b 100%);
+}
+
+/* Recessed VFD phosphor display glass */
+.vfd-bezel {
+  background: radial-gradient(ellipse at 50% 30%, #0e1612 0%, #060908 100%);
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Subtle VFD scanlines */
+.vfd-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.28) 0px,
+    rgba(0, 0, 0, 0.28) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Tactile beveled keycap shadow */
+.keycap-btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.keycap-btn:active,
+.keycap-btn-pressed {
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Machined knurled dial rim */
+.dial-knurl {
+  background:
+    conic-gradient(
+      from 0deg,
+      #343944 0deg,
+      #1f232b 45deg,
+      #3a404c 90deg,
+      #1b1e25 135deg,
+      #343944 180deg,
+      #1f232b 225deg,
+      #3a404c 270deg,
+      #1b1e25 315deg,
+      #343944 360deg
+    );
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.75),
+    0 2px 6px rgba(0, 0, 0, 0.6),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2);
+}
+
+/* Custom thin dark scrollbar for band list */
+.radio-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.radio-scroll::-webkit-scrollbar-track {
+  background: #090b0e;
+}
+.radio-scroll::-webkit-scrollbar-thumb {
+  background: #2c313c;
+  border-radius: 3px;
+}
