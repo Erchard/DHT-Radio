@@ -71,6 +71,16 @@ export const config = {
     .filter(Boolean),
 
   iceServers: [
+    {
+      urls: [
+        'stun:axygate.com:3478',
+        'turn:axygate.com:3478?transport=udp',
+        'turn:axygate.com:3478?transport=tcp',
+        'turns:axygate.com:5349?transport=tcp',
+      ],
+      username: 'axycode',
+      credential: '32496a89b164e8c3550d3681',
+    },
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' },
