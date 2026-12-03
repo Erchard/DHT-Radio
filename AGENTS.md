@@ -1,0 +1,82 @@
+# AGENTS.md — Developer & AI Coding Assistant Context
+
+This document provides complete architectural context, invariants, and extension guidelines for AI coding assistants (Cursor, Claude Code, Windsurf, Copilot, Zed, Gemini CLI, etc.) continuing development on **КВ-84 DHT**.
+
+---
+
+## 1. Project Identity & Core Philosophy
+
+**КВ-84 DHT** is a decentralized 1980s-style amateur radio voice transceiver with zero central server.
+- **UI Language:** Ukrainian (`uk`), using authentic amateur radio terminology (`ПОЗИВНИЙ`, `ДІАПАЗОН`, `МОДУЛЯЦІЯ`, `ШУМОДАВ`, `ПЕРЕДАЧА`).
+- **Design & UX Invariant ("Нічого зайвого, лише те що реально функціонує"):**
+  - Do **NOT** add decorative switches, dummy meters, fake status tickers, chatbots, or video streams.
+  - Every knob, button, meter, and display segment MUST map directly to real audio DSP, WebRTC media routing, or decentralized peer discovery.
+- **No Fake Peers / No Simulations:**
+  - Never invent simulated bots or fake `setTimeout` radio transmissions. Only real connected peers from `DecentralizedRadioMesh` (Nostr, BroadcastChannel, Manual SDP, or Rust libp2p DHT) may appear on the band spectrum or operator list.
+- **No Central Server:**
+  - Do not introduce a centralized signaling database, proprietary relay server, or auth backend. Keep signaling purely decentralized (`libp2p` Kademlia DHT + mDNS + GossipSub in Rust, Nostr public relays + `BroadcastChannel` + WebRTC DataChannel gossip + Manual SDP in browser).
+
+---
+
+## 2. Tech Stack & Directory Layout
+
+### Frontend (`/` & `/src`)
+- **Framework:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`).
+- **Fonts:** `Chakra Petch` (hardware silkscreen labels), `IBM Plex Sans` (UI copy), `JetBrains Mono` (tabular VFD numerals & telemetry) loaded in `index.html` and configured in `src/index.css`.
+- **Key Modules:**
+  - `src/lib/radioTypes.ts`: Band limits (`40m`, `20m`, `11m`, `2m`), modes (`USB`, `LSB`, `AM`, `FM`), step sizes, `RemoteOperator`, `NetworkStats`, `MemoryChannel`, frequency formatting.
+  - `src/lib/radioAudioEngine.ts`: `RadioAudioEngine` class — pure Web Audio API DSP graph:
+    - RX path: atmospheric pink/white static + QSB LFO + remote `MediaStreamAudioSourceNode`s → `detuneFilter` → `rxBus` → `rxBandpass` → `rxHighcut` → `rxSaturation` (`WaveShaperNode`) → `squelchGate` → `masterGain`.
+    - TX path: `getUserMedia` → highpass (280 Hz) → lowpass (3000 Hz) → `DynamicsCompressorNode` → `micGateGain` (gated by PTT) → `txDestination` (`MediaStreamAudioDestinationNode` sent over WebRTC) + optional `micMonitorGain` (`MONI`).
+    - Synthesized hardware audio: `playTuningTick()`, `playRelayClick(txOn)`, `playRogerBeep()`.
+    - `tickMeterAndSquelch(activeOperatorsOnFreq, anyRemoteTx)` computes live RMS for `AnalogSMeter` and controls `squelchGate`.
+  - `src/lib/p2pRadio.ts`: `DecentralizedRadioMesh` class — multi-transport serverless WebRTC mesh:
+    1. **Nostr (`trystero` v0.27):** `joinRoom({ appId: 'kv84-dht-radio-v1', relayConfig: { urls: RELAY_URLS, redundancy: 3 }, rtcConfig: { iceServers } }, 'ether-global-mesh')`. Uses `room.makeAction('beacon')`, `room.makeAction('gossip')`, `room.addStream(...)`, `room.onPeerStream(...)`.
+       - **Important `trystero` v0.27 API rule:** `action.send(data, { target: peerId })` expects a `SendOptions` object as its second parameter, NOT a bare string!
+    2. **Local tabs (`BroadcastChannel('kv84-dht-local-v1')`):** Deterministic initiator (`this.operatorId > msg.from`) prevents WebRTC offer glare.
+    3. **Manual SDP Exchange:** `createManualOffer()`, `acceptManualOfferAndCreateAnswer()`, `acceptManualAnswer()` for zero-relay / airgapped connections.
+    4. **Tauri Native Bridge (`window.__TAURI__`):** Invokes `dht_broadcast_beacon` and listens for `dht:beacon` events emitted by Rust.
+    - Deduplicates peers by `operatorId`, preferring `local-webrtc` over `nostr-webrtc`.
+  - `src/lib/rustProjectArchive.ts`: Uses Vite `?raw` imports of `/rust-desktop/**` + `jszip` to bundle a live downloadable ZIP in the browser. If you add/rename files in `rust-desktop/`, update `rustProjectArchive.ts` accordingly.
+  - `src/components/AnalogSMeter.tsx`: Spring-damped SVG needle gauge driven at 60fps via `levelRef` (`requestAnimationFrame`).
+  - `src/components/RotaryControls.tsx`: `VfoDial` (circular pointer-capture drag, wheel, keyboard arrows) and `PotKnob` (vertical drag + wheel).
+  - `src/components/VfdDisplay.tsx`: Recessed phosphor readout, clickable band spectrum (`operatorsInBand`), and current frequency operator roster (`operatorsOnFreq`).
+  - `src/components/UtilityModals.tsx`: `NetworkModal` and `RustDesktopModal`.
+  - `src/App.tsx`: Top-level radio state, Spacebar PTT handling (guards against `INPUT`/`TEXTAREA` focus), frequency passband matching (`Math.abs(op.freqKhz - currentFreq) <= 2.5`), and `SCAN` interval.
+
+### Rust Desktop Backend (`/rust-desktop`)
+- **Runtime:** Tauri v2 (`tauri = "2"`, `withGlobalTauri: true` in `rust-desktop/tauri.conf.json`) + `tokio`.
+- **Networking:** `libp2p = "0.54"` with `kad` (Kademlia DHT), `mdns`, `gossipsub`, `identify`, `noise`, `yamux`, `tcp`, `quic`, `dns`.
+- `rust-desktop/src/dht_node.rs`: Runs the `Swarm` event loop, subscribes to `kv84-dht-beacons-v1` and `kv84-dht-webrtc-sig-v1` GossipSub topics, stores frequency records in Kademlia (`/kv84/freq/<band>/<freq_khz>`), auto-dials mDNS-discovered LAN peers, and emits `dht:beacon` / `dht:signal` / `dht:ready` events to the Tauri WebView.
+- `rust-desktop/src/main.rs`: Exposes Tauri commands `dht_broadcast_beacon`, `dht_send_webrtc_signal`, `dht_dial_multiaddr`.
+
+---
+
+## 3. Coding Conventions & Verification
+
+1. **Always verify TypeScript and Vite builds after edits:**
+   ```bash
+   npm run lint   # runs tsc --noEmit
+   npm run build  # runs vite build -> dist/
+   ```
+2. **Verify Rust changes locally when Rust toolchain is available:**
+   ```bash
+   cd rust-desktop && cargo check
+   ```
+3. **Tailwind CSS v4:** Configured via `@import "tailwindcss";` and `@theme` in `src/index.css`. Avoid inline style sprawl except dynamic transforms (`rotate(${deg}deg)` / `left: ${pos}%`).
+4. **Audio Browser Policy:** `AudioContext` must only be instantiated/resumed inside user gesture handlers (`handleTogglePower`), and `getUserMedia` is requested lazily on first `PTT` press (`ensureMicrophone`) so passive listeners can tune and scan without mic prompts.
+5. **WebRTC Remote Audio in Chromium/WebView2/WebKit:** Keep the detached `<audio>` element (`audioEl.muted = true; audioEl.play()`) in `RadioAudioEngine.addOrUpdateRemoteStream` — without an attached playing media element, Chromium does not pump frames into `MediaStreamAudioSourceNode`.
+
+---
+
+## 4. Planned / High-Value Next Engineering Steps
+
+If asked to extend the project further, prioritize these concrete improvements:
+1. **End-to-End WebRTC Signaling over Rust `libp2p` GossipSub:**
+   - Currently `dht_node.rs` supports `DhtCommand::SendSignal` and emits `dht:signal`, and `p2pRadio.ts` bridges `dht:beacon`. Next step: wire `RTCPeerConnection` offer/answer/ICE in `p2pRadio.ts` directly over `dht_send_webrtc_signal` / `dht:signal` so two desktop instances on WAN Kademlia DHT establish voice without needing Nostr relays at all.
+2. **Public/Custom Kademlia Bootstrap Multiaddr Settings:**
+   - Pass user-configured bootstrap multiaddrs from UI into `run_dht_node(..., bootstrap_peers)` and expose `dht_dial_multiaddr` in `NetworkModal` when running inside Tauri.
+3. **Desktop Build CI (GitHub Actions):**
+   - Add `.github/workflows/release.yml` using `tauri-apps/tauri-action` to produce signed/unsigned artifacts for Windows (`.exe`/`.msi`), macOS (`universal-apple-darwin.dmg`), and Linux (`.AppImage`/`.deb`).
+4. **Pure-Rust Audio & WebRTC Option (Optional Migration):**
+   - If removing WebView completely in the future, replace Web Audio + Browser WebRTC with `cpal` + `audiopus` + `webrtc` crate + `eframe`/`egui` while reusing `rust-desktop/src/dht_node.rs` unchanged.
