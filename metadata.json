@@ -2,7 +2,8 @@
   "name": "AXYCODE DHT — Decentralized Radio Transceiver",
   "description": "Decentralized P2P transceiver in 1980s ham style with WebRTC voice, squelch, and serverless frequency discovery.",
   "requestFramePermissions": [
-    "microphone"
+    "microphone",
+    "camera"
   ],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

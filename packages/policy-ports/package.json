@@ -13,5 +13,8 @@
   },
   "dependencies": {
     "@axycode/radio-types": "*"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }

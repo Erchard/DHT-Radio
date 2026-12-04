@@ -91,12 +91,12 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
   const bandMaxLabel = (band.maxKhz / 1000).toFixed(2);
 
   return (
-    <div className="vfd-bezel relative rounded-lg border border-[#2a303a] p-4 sm:p-5 overflow-hidden">
+    <div className="vfd-bezel relative rounded-lg border border-[#2a303a] p-4 sm:p-5 overflow-hidden h-full flex flex-col justify-between">
       {/* Scanlines overlay */}
       <div className="vfd-scanlines pointer-events-none absolute inset-0 opacity-60" />
 
       {!powered ? (
-        <div className="relative z-10 h-56 flex flex-col items-center justify-center text-center gap-2">
+        <div className="relative z-10 h-56 flex flex-col items-center justify-center text-center gap-2 my-auto">
           <div className="font-mono text-4xl sm:text-5xl font-bold tracking-widest text-zinc-800 select-none tabular-nums">
             ---.---.-
           </div>
@@ -105,7 +105,7 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
           </p>
         </div>
       ) : (
-        <div className="relative z-10 flex flex-col gap-4">
+        <div className="relative z-10 flex flex-col justify-between gap-4 h-full">
           {/* Top Annunciator Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/15 pb-2">
             <div className="flex items-center gap-3 font-mono text-xs">
@@ -137,15 +137,15 @@ export const VfdDisplay: React.FC<VfdDisplayProps> = ({
           </div>
 
           {/* Primary VFD Frequency Readout */}
-          <div className="flex items-baseline justify-between gap-4">
-            <div className="flex items-baseline gap-1 font-mono tabular-nums select-none">
-              <span className="text-4xl sm:text-6xl font-bold tracking-tight text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="flex items-baseline gap-1 font-mono tabular-nums select-none min-w-0">
+              <span className="text-3xl sm:text-4xl xl:text-[42px] font-bold tracking-tight text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
                 {formatted.mhz.trim()}.{formatted.khz}
               </span>
-              <span className="text-2xl sm:text-3xl font-bold text-amber-400/90 drop-shadow-[0_0_8px_rgba(251,191,36,0.35)]">
+              <span className="text-xl sm:text-2xl font-bold text-amber-400/90 drop-shadow-[0_0_8px_rgba(251,191,36,0.35)]">
                 .{formatted.hundreds}
               </span>
-              <span className="ml-2 text-sm sm:text-base font-semibold text-emerald-400/80">
+              <span className="ml-1.5 text-xs sm:text-sm font-semibold text-emerald-400/80">
                 MHz
               </span>
             </div>

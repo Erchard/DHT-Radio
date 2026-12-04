@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build && node ./scripts/publish-to-dist.mjs",
+    "build": "NODE_ENV=production next build && node ./scripts/publish-to-dist.mjs",
     "start": "next start -p 3000",
     "lint": "tsc --noEmit -p tsconfig.json",
     "preview": "npx serve ../../dist -p 3000"

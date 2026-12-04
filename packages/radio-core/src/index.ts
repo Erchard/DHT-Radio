@@ -12,6 +12,8 @@ export {
 export type { MeshConfig } from './meshConfig';
 export type { ProductId, ProductNavTab, ProductRuntime } from './productRuntime';
 export { AnalogSMeter } from './components/AnalogSMeter';
+export { FalloutVideoCrt } from './components/FalloutVideoCrt';
+export type { ActiveCrtSpeaker } from './components/FalloutVideoCrt';
 export { PotKnob, VfoDial } from './components/RotaryControls';
 export { NetworkModal, RustDesktopModal } from './components/UtilityModals';
 export { VfdDisplay } from './components/VfdDisplay';

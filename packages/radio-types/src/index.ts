@@ -81,6 +81,7 @@ export interface RemoteOperator {
   freqKhz: number;
   mode: RadioMode;
   transmitting: boolean;
+  videoEnabled: boolean;
   audioLevel: number;
   lastSeen: number;
   transport: 'nostr-webrtc' | 'local-webrtc' | 'gossip';

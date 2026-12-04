@@ -10,5 +10,8 @@
   },
   "scripts": {
     "lint": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }

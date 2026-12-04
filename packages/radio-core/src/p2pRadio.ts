@@ -1,5 +1,4 @@
-import { getRelaySockets, joinRoom } from 'trystero';
-import type { Room, SendOptions } from '@trystero-p2p/core/types';
+import { getRelaySockets, joinRoom, type Room, type SendOptions } from 'trystero';
 import { BandId, NetworkStats, RadioMode, RemoteOperator } from '@axycode/radio-types';
 import type { MeshConfig } from './meshConfig';
 
@@ -10,6 +9,7 @@ export interface LocalBeaconState {
   freqKhz: number;
   mode: RadioMode;
   transmitting: boolean;
+  videoEnabled: boolean;
 }
 
 type BeaconPayload = {
@@ -19,6 +19,7 @@ type BeaconPayload = {
   freqKhz: number;
   mode: string;
   transmitting: boolean;
+  videoEnabled: boolean;
   ts: number;
 };
 
@@ -54,13 +55,17 @@ export class DecentralizedRadioMesh {
   private tauriUnlisten: (() => void) | null = null;
   private localPeers = new Map<string, RTCPeerConnection>();
   private localStreams = new Map<string, MediaStream>();
+  private localVideoStreams = new Map<string, MediaStream>();
   private nostrPeerToOperator = new Map<string, string>();
   private nostrStreams = new Map<string, MediaStream>();
+  private nostrVideoStreams = new Map<string, MediaStream>();
   private manualPeers = new Map<string, RTCPeerConnection>();
+  private manualVideoStreams = new Map<string, MediaStream>();
   private manualDataChannels = new Map<string, RTCDataChannel>();
 
   private operators = new Map<string, RemoteOperator>();
   private outboundStream: MediaStream | null = null;
+  private outboundVideoStream: MediaStream | null = null;
   private localState: LocalBeaconState;
 
   private heartbeatTimer: number | null = null;
@@ -69,6 +74,7 @@ export class DecentralizedRadioMesh {
 
   private onOperatorsChange: (ops: RemoteOperator[]) => void;
   private onStreamChange: (peerKey: string, stream: MediaStream | null) => void;
+  private onVideoStreamChange: (peerKey: string, stream: MediaStream | null) => void;
   private onStatsChange: (stats: NetworkStats) => void;
 
   constructor(
@@ -77,6 +83,7 @@ export class DecentralizedRadioMesh {
     callbacks: {
       onOperatorsChange: (ops: RemoteOperator[]) => void;
       onStreamChange: (peerKey: string, stream: MediaStream | null) => void;
+      onVideoStreamChange?: (peerKey: string, stream: MediaStream | null) => void;
       onStatsChange: (stats: NetworkStats) => void;
     },
     meshConfig: MeshConfig
@@ -85,6 +92,7 @@ export class DecentralizedRadioMesh {
     this.localState = initialState;
     this.onOperatorsChange = callbacks.onOperatorsChange;
     this.onStreamChange = callbacks.onStreamChange;
+    this.onVideoStreamChange = callbacks.onVideoStreamChange ?? (() => {});
     this.onStatsChange = callbacks.onStatsChange;
     this.meshConfig = meshConfig;
   }
@@ -147,21 +155,29 @@ export class DecentralizedRadioMesh {
     for (const [peerOpId, pc] of this.localPeers) {
       pc.close();
       this.onStreamChange(`local:${peerOpId}`, null);
+      this.onVideoStreamChange(`local:${peerOpId}`, null);
     }
     this.localPeers.clear();
     this.localStreams.clear();
+    this.localVideoStreams.clear();
 
     for (const [id, pc] of this.manualPeers) {
       pc.close();
       this.onStreamChange(`manual:${id}`, null);
+      this.onVideoStreamChange(`manual:${id}`, null);
     }
     this.manualPeers.clear();
+    this.manualVideoStreams.clear();
     this.manualDataChannels.clear();
 
     for (const [peerId] of this.nostrStreams) {
       this.onStreamChange(`nostr:${peerId}`, null);
     }
+    for (const [peerId] of this.nostrVideoStreams) {
+      this.onVideoStreamChange(`nostr:${peerId}`, null);
+    }
     this.nostrStreams.clear();
+    this.nostrVideoStreams.clear();
     this.nostrPeerToOperator.clear();
 
     if (this.room) {
@@ -184,11 +200,62 @@ export class DecentralizedRadioMesh {
     if (this.room) {
       this.room.addStream(stream).catch(() => {});
     }
-    for (const pc of this.localPeers.values()) {
-      this.attachTracksToPc(pc, stream);
+    for (const [remoteOpId, pc] of this.localPeers) {
+      const added = this.attachTracksToPc(pc, stream);
+      if (added) this.renegotiateLocalPeer(remoteOpId, pc).catch(() => {});
     }
-    for (const pc of this.manualPeers.values()) {
-      this.attachTracksToPc(pc, stream);
+    for (const [sessionId, pc] of this.manualPeers) {
+      const added = this.attachTracksToPc(pc, stream);
+      if (added) this.renegotiateManualPeer(sessionId, pc).catch(() => {});
+    }
+  }
+
+  public attachOutboundVideoStream(stream: MediaStream | null): void {
+    const prev = this.outboundVideoStream;
+    if (prev && this.room) {
+      try {
+        this.room.removeStream(prev);
+      } catch {
+        // ignore
+      }
+    }
+
+    this.outboundVideoStream = stream;
+
+    if (stream && this.room) {
+      this.room.addStream(stream).catch(() => {});
+    }
+
+    for (const [remoteOpId, pc] of this.localPeers) {
+      let changed = false;
+      for (const sender of pc.getSenders()) {
+        if (sender.track?.kind === 'video') {
+          pc.removeTrack(sender);
+          changed = true;
+        }
+      }
+      if (stream) {
+        if (this.attachTracksToPc(pc, stream)) changed = true;
+      }
+      if (changed) {
+        this.renegotiateLocalPeer(remoteOpId, pc).catch(() => {});
+      }
+    }
+
+    for (const [sessionId, pc] of this.manualPeers) {
+      let changed = false;
+      for (const sender of pc.getSenders()) {
+        if (sender.track?.kind === 'video') {
+          pc.removeTrack(sender);
+          changed = true;
+        }
+      }
+      if (stream) {
+        if (this.attachTracksToPc(pc, stream)) changed = true;
+      }
+      if (changed) {
+        this.renegotiateManualPeer(sessionId, pc).catch(() => {});
+      }
     }
   }
 
@@ -199,13 +266,36 @@ export class DecentralizedRadioMesh {
     }
   }
 
-  private attachTracksToPc(pc: RTCPeerConnection, stream: MediaStream): void {
+  private attachTracksToPc(pc: RTCPeerConnection, stream: MediaStream): boolean {
     const existing = pc.getSenders().map((s) => s.track?.id);
-    for (const track of stream.getAudioTracks()) {
+    let added = false;
+    for (const track of stream.getTracks()) {
       if (!existing.includes(track.id)) {
         pc.addTrack(track, stream);
+        added = true;
       }
     }
+    return added;
+  }
+
+  private async renegotiateLocalPeer(remoteOpId: string, pc: RTCPeerConnection): Promise<void> {
+    if (pc.signalingState !== 'stable') return;
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+    await pc.setLocalDescription(offer);
+    this.bc?.postMessage({
+      type: 'offer',
+      from: this.operatorId,
+      to: remoteOpId,
+      sdp: pc.localDescription!.toJSON(),
+    } satisfies BcSignalMessage);
+  }
+
+  private async renegotiateManualPeer(sessionId: string, pc: RTCPeerConnection): Promise<void> {
+    const dc = this.manualDataChannels.get(sessionId);
+    if (!dc || dc.readyState !== 'open' || pc.signalingState !== 'stable') return;
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+    await pc.setLocalDescription(offer);
+    dc.send(JSON.stringify({ type: 'reoffer', sdp: pc.localDescription }));
   }
 
   private buildBeacon(): BeaconPayload {
@@ -216,6 +306,7 @@ export class DecentralizedRadioMesh {
       freqKhz: this.localState.freqKhz,
       mode: this.localState.mode,
       transmitting: this.localState.transmitting,
+      videoEnabled: this.localState.videoEnabled,
       ts: Date.now(),
     };
   }
@@ -284,6 +375,7 @@ export class DecentralizedRadioMesh {
             freqKhz: b.freq_khz,
             mode: b.mode,
             transmitting: b.transmitting,
+            videoEnabled: false,
             ts: b.ts_ms,
           },
           b.peer_id,
@@ -320,6 +412,7 @@ export class DecentralizedRadioMesh {
       freqKhz: Number(beacon.freqKhz) || 14200,
       mode: (beacon.mode as RadioMode) || 'USB',
       transmitting: Boolean(beacon.transmitting),
+      videoEnabled: Boolean(beacon.videoEnabled),
       audioLevel: existing?.audioLevel ?? 0,
       lastSeen: Date.now(),
       transport: resolvedTransport,
@@ -372,6 +465,9 @@ export class DecentralizedRadioMesh {
         if (this.outboundStream) {
           room.addStream(this.outboundStream, { target: peerId }).catch(() => {});
         }
+        if (this.outboundVideoStream) {
+          room.addStream(this.outboundVideoStream, { target: peerId }).catch(() => {});
+        }
 
         // Gossip known operators so newly joined peer gets full band map immediately
         const known = Array.from(this.operators.values())
@@ -383,6 +479,7 @@ export class DecentralizedRadioMesh {
             freqKhz: op.freqKhz,
             mode: op.mode,
             transmitting: op.transmitting,
+            videoEnabled: op.videoEnabled,
             ts: op.lastSeen,
           }));
         if (known.length > 0 && this.sendGossipAction) {
@@ -393,7 +490,9 @@ export class DecentralizedRadioMesh {
 
       room.onPeerLeave(({ peerId }) => {
         this.nostrStreams.delete(peerId);
+        this.nostrVideoStreams.delete(peerId);
         this.onStreamChange(`nostr:${peerId}`, null);
+        this.onVideoStreamChange(`nostr:${peerId}`, null);
         const opId = this.nostrPeerToOperator.get(peerId);
         if (opId) {
           this.nostrPeerToOperator.delete(peerId);
@@ -407,8 +506,22 @@ export class DecentralizedRadioMesh {
       });
 
       room.onPeerStream((stream, { peerId }) => {
-        this.nostrStreams.set(peerId, stream);
-        this.onStreamChange(`nostr:${peerId}`, stream);
+        if (stream.getAudioTracks().length > 0) {
+          this.nostrStreams.set(peerId, stream);
+          this.onStreamChange(`nostr:${peerId}`, stream);
+        }
+        if (stream.getVideoTracks().length > 0) {
+          this.nostrVideoStreams.set(peerId, stream);
+          this.onVideoStreamChange(`nostr:${peerId}`, stream);
+          for (const track of stream.getVideoTracks()) {
+            track.onended = () => {
+              if (this.nostrVideoStreams.get(peerId) === stream) {
+                this.nostrVideoStreams.delete(peerId);
+                this.onVideoStreamChange(`nostr:${peerId}`, null);
+              }
+            };
+          }
+        }
       });
 
       room.onError(() => {
@@ -417,6 +530,9 @@ export class DecentralizedRadioMesh {
 
       if (this.outboundStream) {
         room.addStream(this.outboundStream).catch(() => {});
+      }
+      if (this.outboundVideoStream) {
+        room.addStream(this.outboundVideoStream).catch(() => {});
       }
     } catch {
       // Nostr relays may be unavailable in offline environments; BroadcastChannel & manual P2P remain active
@@ -462,7 +578,9 @@ export class DecentralizedRadioMesh {
           this.localPeers.delete(msg.from);
         }
         this.localStreams.delete(msg.from);
+        this.localVideoStreams.delete(msg.from);
         this.onStreamChange(`local:${msg.from}`, null);
+        this.onVideoStreamChange(`local:${msg.from}`, null);
         this.operators.delete(msg.from);
         this.emitOperators();
         this.emitStats();
@@ -483,6 +601,9 @@ export class DecentralizedRadioMesh {
     if (this.outboundStream) {
       this.attachTracksToPc(pc, this.outboundStream);
     }
+    if (this.outboundVideoStream) {
+      this.attachTracksToPc(pc, this.outboundVideoStream);
+    }
 
     pc.onicecandidate = (e) => {
       if (e.candidate && this.bc) {
@@ -497,8 +618,18 @@ export class DecentralizedRadioMesh {
 
     pc.ontrack = (e) => {
       const stream = e.streams[0] || new MediaStream([e.track]);
-      this.localStreams.set(remoteOpId, stream);
-      this.onStreamChange(`local:${remoteOpId}`, stream);
+      if (e.track.kind === 'audio') {
+        this.localStreams.set(remoteOpId, stream);
+        this.onStreamChange(`local:${remoteOpId}`, stream);
+      } else if (e.track.kind === 'video') {
+        const vidStream = new MediaStream([e.track]);
+        this.localVideoStreams.set(remoteOpId, vidStream);
+        this.onVideoStreamChange(`local:${remoteOpId}`, vidStream);
+        e.track.onended = () => {
+          this.localVideoStreams.delete(remoteOpId);
+          this.onVideoStreamChange(`local:${remoteOpId}`, null);
+        };
+      }
       this.emitStats();
     };
 
@@ -506,7 +637,9 @@ export class DecentralizedRadioMesh {
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         this.localPeers.delete(remoteOpId);
         this.localStreams.delete(remoteOpId);
+        this.localVideoStreams.delete(remoteOpId);
         this.onStreamChange(`local:${remoteOpId}`, null);
+        this.onVideoStreamChange(`local:${remoteOpId}`, null);
         this.emitStats();
       }
     };
@@ -516,7 +649,7 @@ export class DecentralizedRadioMesh {
 
   private async initiateLocalPeer(remoteOpId: string): Promise<void> {
     const pc = this.createLocalPc(remoteOpId);
-    const offer = await pc.createOffer({ offerToReceiveAudio: true });
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
     await pc.setLocalDescription(offer);
     this.bc?.postMessage({
       type: 'offer',
@@ -527,9 +660,11 @@ export class DecentralizedRadioMesh {
   }
 
   private async handleLocalOffer(remoteOpId: string, sdp: RTCSessionDescriptionInit): Promise<void> {
-    const existing = this.localPeers.get(remoteOpId);
-    if (existing) existing.close();
-    const pc = this.createLocalPc(remoteOpId);
+    let pc = this.localPeers.get(remoteOpId);
+    if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+      if (pc) pc.close();
+      pc = this.createLocalPc(remoteOpId);
+    }
     await pc.setRemoteDescription(new RTCSessionDescription(sdp));
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
@@ -550,16 +685,25 @@ export class DecentralizedRadioMesh {
     if (this.outboundStream) {
       this.attachTracksToPc(pc, this.outboundStream);
     }
+    if (this.outboundVideoStream) {
+      this.attachTracksToPc(pc, this.outboundVideoStream);
+    }
 
     const dc = pc.createDataChannel('radio-beacon');
     this.wireManualDc(sessionId, dc);
 
     pc.ontrack = (e) => {
       const stream = e.streams[0] || new MediaStream([e.track]);
-      this.onStreamChange(`manual:${sessionId}`, stream);
+      if (e.track.kind === 'audio') {
+        this.onStreamChange(`manual:${sessionId}`, stream);
+      } else if (e.track.kind === 'video') {
+        const vid = new MediaStream([e.track]);
+        this.manualVideoStreams.set(sessionId, vid);
+        this.onVideoStreamChange(`manual:${sessionId}`, vid);
+      }
     };
 
-    const offer = await pc.createOffer({ offerToReceiveAudio: true });
+    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
     await pc.setLocalDescription(offer);
     await this.waitIceComplete(pc);
 
@@ -580,11 +724,20 @@ export class DecentralizedRadioMesh {
     if (this.outboundStream) {
       this.attachTracksToPc(pc, this.outboundStream);
     }
+    if (this.outboundVideoStream) {
+      this.attachTracksToPc(pc, this.outboundVideoStream);
+    }
 
     pc.ondatachannel = (ev) => this.wireManualDc(sessionId, ev.channel);
     pc.ontrack = (e) => {
       const stream = e.streams[0] || new MediaStream([e.track]);
-      this.onStreamChange(`manual:${sessionId}`, stream);
+      if (e.track.kind === 'audio') {
+        this.onStreamChange(`manual:${sessionId}`, stream);
+      } else if (e.track.kind === 'video') {
+        const vid = new MediaStream([e.track]);
+        this.manualVideoStreams.set(sessionId, vid);
+        this.onVideoStreamChange(`manual:${sessionId}`, vid);
+      }
     };
 
     if (decoded.beacon) {
@@ -620,11 +773,24 @@ export class DecentralizedRadioMesh {
       dc.send(JSON.stringify({ type: 'beacon', beacon: this.buildBeacon() }));
       this.emitStats();
     };
-    dc.onmessage = (ev) => {
+    dc.onmessage = async (ev) => {
       try {
         const msg = JSON.parse(ev.data);
         if (msg.type === 'beacon' && msg.beacon) {
           this.ingestBeacon(msg.beacon, `manual:${sessionId}`, 'local-webrtc', true);
+        } else if (msg.type === 'reoffer' && msg.sdp) {
+          const pc = this.manualPeers.get(sessionId);
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            dc.send(JSON.stringify({ type: 'reanswer', sdp: pc.localDescription }));
+          }
+        } else if (msg.type === 'reanswer' && msg.sdp) {
+          const pc = this.manualPeers.get(sessionId);
+          if (pc && pc.signalingState !== 'stable') {
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          }
         }
       } catch {
         // ignore
@@ -660,6 +826,17 @@ export class DecentralizedRadioMesh {
       return this.localStreams.get(op.operatorId) ?? null;
     }
     return this.nostrStreams.get(op.peerId) ?? null;
+  }
+
+  public getVideoStreamForOperator(op: RemoteOperator): MediaStream | null {
+    if (this.localVideoStreams.has(op.operatorId)) {
+      return this.localVideoStreams.get(op.operatorId) ?? null;
+    }
+    if (op.peerId.startsWith('manual:')) {
+      const sessionId = op.peerId.slice('manual:'.length);
+      return this.manualVideoStreams.get(sessionId) ?? null;
+    }
+    return this.nostrVideoStreams.get(op.peerId) ?? null;
   }
 
   private emitOperators(): void {

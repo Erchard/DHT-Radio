@@ -5,6 +5,7 @@ export interface ActiveCrtSpeaker {
   id: string;
   callsign: string;
   isLocal: boolean;
+  isSelfIdle: boolean;
   freqKhz: number;
   freqDeltaKhz: number;
   hasVideo: boolean;
@@ -42,7 +43,7 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
   } | null>(null);
   const [interference, setInterference] = useState<InterferenceMode>('med');
 
-  // Attach active speaker's video stream to hidden <video> element
+  // Attach active speaker's video stream (live TX/RX or idle self-preview) to hidden <video>
   useEffect(() => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
@@ -59,7 +60,7 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
     }
   }, [powered, activeSpeaker]);
 
-  // Clear last frame when radio is powered off
+  // Clear frozen last frame when powered off
   useEffect(() => {
     if (!powered) {
       lastFrameCanvasRef.current = null;
@@ -68,7 +69,7 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
     }
   }, [powered]);
 
-  // Real-time 30fps Fallout monochrome green CRT renderer
+  // Real-time ~30fps Fallout monochrome black-and-green CRT renderer
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -80,7 +81,6 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
     if (canvas.width !== W) canvas.width = W;
     if (canvas.height !== H) canvas.height = H;
 
-    // Offscreen grain buffer for fast static snow
     const noiseCanvas = document.createElement('canvas');
     noiseCanvas.width = 160;
     noiseCanvas.height = 120;
@@ -91,10 +91,9 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
 
     const renderFrame = (ts: number) => {
       rafId = requestAnimationFrame(renderFrame);
-      if (ts - lastDraw < 33) return; // ~30fps authentic CRT refresh
+      if (ts - lastDraw < 33) return;
       lastDraw = ts;
 
-      // Clear deep phosphor black
       ctx.fillStyle = '#020703';
       ctx.fillRect(0, 0, W, H);
 
@@ -106,7 +105,7 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
         interference === 'low' ? 0.14 : interference === 'med' ? 0.28 : 0.48;
       const detuneFactor = activeSpeaker
         ? Math.min(1, Math.abs(activeSpeaker.freqDeltaKhz) / 2.5)
-        : 0.25;
+        : 0.22;
       const noiseIntensity = Math.min(0.85, baseNoise + detuneFactor * 0.45);
 
       const videoEl = videoRef.current;
@@ -117,69 +116,78 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
         (videoEl?.videoWidth ?? 0) > 0;
 
       // 1. PRIMARY IMAGE LAYER
-      if (hasLiveVideoFrame && videoEl) {
-        // Draw live WebRTC video converted to high-contrast Fallout monochrome green
+      if (hasLiveVideoFrame && videoEl && activeSpeaker) {
         ctx.save();
-
-        // Occasional horizontal sync jitter proportional to interference
         const tearShift =
           Math.random() < noiseIntensity * 0.45 ? (Math.random() - 0.5) * 14 : 0;
+
+        if (activeSpeaker.isLocal) {
+          // Natural mirror orientation for local operator's own camera
+          ctx.translate(W, 0);
+          ctx.scale(-1, 1);
+        }
 
         ctx.filter = 'grayscale(1) contrast(1.65) brightness(0.92)';
         ctx.drawImage(videoEl, tearShift, 0, W, H);
         ctx.filter = 'none';
+        ctx.restore();
 
         // Tint monochrome luminance strictly to Fallout phosphor green
+        ctx.save();
         ctx.globalCompositeOperation = 'multiply';
         ctx.fillStyle = '#24ff68';
         ctx.fillRect(0, 0, W, H);
 
-        // Subtle phosphor bloom lift
         ctx.globalCompositeOperation = 'screen';
         ctx.fillStyle = 'rgba(18, 120, 46, 0.14)';
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
 
-        // Snapshot into lastFrameCanvasRef for freeze-frame when PTT is released
-        if (!lastFrameCanvasRef.current) {
-          lastFrameCanvasRef.current = document.createElement('canvas');
-          lastFrameCanvasRef.current.width = W;
-          lastFrameCanvasRef.current.height = H;
-        }
-        const lfCtx = lastFrameCanvasRef.current.getContext('2d');
-        if (lfCtx) {
-          lfCtx.filter = 'grayscale(1) contrast(1.55) brightness(0.85)';
-          lfCtx.drawImage(videoEl, 0, 0, W, H);
-          lfCtx.filter = 'none';
-          lfCtx.globalCompositeOperation = 'multiply';
-          lfCtx.fillStyle = '#1fe05b';
-          lfCtx.fillRect(0, 0, W, H);
-          lfCtx.globalCompositeOperation = 'source-over';
-        }
-        if (
-          activeSpeaker &&
-          (!lastFrameMetaRef.current ||
+        // Store freeze-frame when actively transmitting or receiving on air
+        if (!activeSpeaker.isSelfIdle) {
+          if (!lastFrameCanvasRef.current) {
+            lastFrameCanvasRef.current = document.createElement('canvas');
+            lastFrameCanvasRef.current.width = W;
+            lastFrameCanvasRef.current.height = H;
+          }
+          const lfCtx = lastFrameCanvasRef.current.getContext('2d');
+          if (lfCtx) {
+            lfCtx.save();
+            if (activeSpeaker.isLocal) {
+              lfCtx.translate(W, 0);
+              lfCtx.scale(-1, 1);
+            }
+            lfCtx.filter = 'grayscale(1) contrast(1.55) brightness(0.85)';
+            lfCtx.drawImage(videoEl, 0, 0, W, H);
+            lfCtx.filter = 'none';
+            lfCtx.restore();
+            lfCtx.save();
+            lfCtx.globalCompositeOperation = 'multiply';
+            lfCtx.fillStyle = '#1fe05b';
+            lfCtx.fillRect(0, 0, W, H);
+            lfCtx.restore();
+          }
+          if (
+            !lastFrameMetaRef.current ||
             lastFrameMetaRef.current.callsign !== activeSpeaker.callsign ||
-            lastFrameMetaRef.current.freqKhz !== activeSpeaker.freqKhz)
-        ) {
-          const nextMeta = {
-            callsign: activeSpeaker.callsign,
-            freqKhz: activeSpeaker.freqKhz,
-          };
-          lastFrameMetaRef.current = nextMeta;
-          setLastFrameMeta(nextMeta);
+            lastFrameMetaRef.current.freqKhz !== activeSpeaker.freqKhz
+          ) {
+            const nextMeta = {
+              callsign: activeSpeaker.callsign,
+              freqKhz: activeSpeaker.freqKhz,
+            };
+            lastFrameMetaRef.current = nextMeta;
+            setLastFrameMeta(nextMeta);
+          }
         }
-      } else if (activeSpeaker) {
-        // Active speaker pressing PTT without camera -> Voice Carrier / Oscilloscope CRT view
+      } else if (activeSpeaker && !activeSpeaker.isSelfIdle) {
         drawVoiceOnlySpeakerCrt(ctx, W, H, activeSpeaker.callsign, ts, meterLevelRef.current);
       } else if (lastFrameCanvasRef.current) {
-        // Nobody pressing PTT -> show frozen Last Frame with dim phosphor decay
         ctx.save();
         ctx.globalAlpha = 0.72;
         ctx.drawImage(lastFrameCanvasRef.current, 0, 0, W, H);
         ctx.restore();
       } else {
-        // Nobody pressing PTT & no previous frame -> Fallout-style CRT station emblem
         drawStandbyEmblemCrt(ctx, W, H, ts);
       }
 
@@ -242,15 +250,25 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [powered, activeSpeaker, interference, meterLevelRef]);
 
+  const topRightState = activeSpeaker
+    ? activeSpeaker.isSelfIdle
+      ? 'SELF MONITOR'
+      : '● LIVE'
+    : lastFrameMeta
+      ? '❚❚ HOLD'
+      : 'STANDBY';
+
   const statusText = !powered
     ? 'CRT OFF'
     : activeSpeaker
-    ? activeSpeaker.isLocal
-      ? `TX · ${activeSpeaker.callsign}`
-      : `RX · ${activeSpeaker.callsign}`
-    : lastFrameMeta
-    ? `ОСТ. КАДР · ${lastFrameMeta.callsign}`
-    : 'РЕЖИМ ОЧІКУВАННЯ';
+      ? activeSpeaker.isSelfIdle
+        ? `SELF · ${activeSpeaker.callsign}`
+        : activeSpeaker.isLocal
+          ? `TX · ${activeSpeaker.callsign}`
+          : `RX · ${activeSpeaker.callsign}`
+      : lastFrameMeta
+        ? `LAST · ${lastFrameMeta.callsign}`
+        : 'IDLE STANDBY';
 
   return (
     <div className="flex flex-col gap-2.5 h-full">
@@ -263,7 +281,6 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
             'inset 0 4px 14px rgba(0,0,0,0.92), 0 2px 6px rgba(0,0,0,0.65)',
         }}
       >
-        {/* Hidden video element feeding WebRTC frames into CRT canvas */}
         <video
           ref={videoRef}
           muted
@@ -277,10 +294,9 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
           <canvas
             ref={canvasRef}
             className="w-full h-full object-cover block"
-            aria-label="Монохромний зелений CRT-екран відеозв'язку"
+            aria-label="Monochrome green CRT video screen"
           />
 
-          {/* Glass reflection glare */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
@@ -289,14 +305,11 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
             }}
           />
 
-          {/* Phosphor CRT OSD Overlay */}
           {powered ? (
             <>
               <div className="pointer-events-none absolute top-2 left-2.5 right-2.5 flex items-center justify-between font-mono text-[10px] tracking-wider text-[#4dff88] drop-shadow-[0_0_5px_rgba(41,255,107,0.75)]">
-                <span>PIP-CRT · {(freqKhz / 1000).toFixed(3)}</span>
-                <span className="font-bold">
-                  {activeSpeaker ? '● LIVE' : lastFrameMeta ? '❚❚ HOLD' : 'STANDBY'}
-                </span>
+                <span>CRT-84 · {(freqKhz / 1000).toFixed(3)}</span>
+                <span className="font-bold">{topRightState}</span>
               </div>
 
               <div className="pointer-events-none absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between font-mono text-[10px] text-[#39ff7a] drop-shadow-[0_0_5px_rgba(41,255,107,0.7)]">
@@ -314,7 +327,7 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
         </div>
       </div>
 
-      {/* Tactile Video Controls Row (Zero Dummy Buttons) */}
+      {/* Video Camera & CRT Interference Controls */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -325,25 +338,24 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
               ? 'bg-emerald-950/90 text-[#39ff7a] border-[#29ff6b]/60 shadow-[0_0_12px_rgba(41,255,107,0.2)]'
               : 'bg-[#20242c] text-zinc-300 border-[#333946] hover:bg-[#282d37]'
           }`}
-          title="Увімкнути або вимкнути вашу веб-камеру для передачі під час PTT"
+          title="Enable or disable your webcam for idle self-view and PTT transmission"
         >
           {cameraEnabled && powered ? (
             <>
               <Video className="w-3.5 h-3.5" />
-              КАМЕРА ON
+              CAM ON
             </>
           ) : (
             <>
               <VideoOff className="w-3.5 h-3.5 text-zinc-400" />
-              КАМЕРА OFF
+              CAM OFF
             </>
           )}
         </button>
 
-        {/* Real CRT Interference Level Selector */}
         <div
           className="flex items-center rounded border border-[#333946] bg-[#181b22] p-0.5 shrink-0"
-          title="Рівень аналогових перешкод CRT-екрана"
+          title="Analog CRT static interference level"
         >
           {(['low', 'med', 'high'] as InterferenceMode[]).map((lvl) => (
             <button
@@ -357,7 +369,7 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {lvl === 'low' ? 'Ш1' : lvl === 'med' ? 'Ш2' : 'Ш3'}
+              {lvl === 'low' ? 'N1' : lvl === 'med' ? 'N2' : 'N3'}
             </button>
           ))}
         </div>
@@ -372,7 +384,6 @@ export const FalloutVideoCrt: React.FC<FalloutVideoCrtProps> = ({
   );
 };
 
-/** Draws a Fallout-style monochrome green Vault/Radio standby emblem */
 function drawStandbyEmblemCrt(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -388,7 +399,6 @@ function drawStandbyEmblemCrt(
   ctx.fillStyle = `rgba(41, 255, 107, ${0.75 * pulse})`;
   ctx.lineWidth = 1.5;
 
-  // Outer radar ring & crosshairs
   ctx.beginPath();
   ctx.arc(cx, cy, 56, 0, Math.PI * 2);
   ctx.stroke();
@@ -397,20 +407,14 @@ function drawStandbyEmblemCrt(
   ctx.arc(cx, cy, 42, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Cog-like Vault teeth around outer ring
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI * 2) / 12 + ts * 0.00025;
-    const x1 = cx + Math.cos(a) * 56;
-    const y1 = cy + Math.sin(a) * 56;
-    const x2 = cx + Math.cos(a) * 63;
-    const y2 = cy + Math.sin(a) * 63;
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.moveTo(cx + Math.cos(a) * 56, cy + Math.sin(a) * 56);
+    ctx.lineTo(cx + Math.cos(a) * 63, cy + Math.sin(a) * 63);
     ctx.stroke();
   }
 
-  // Radio trefoil / radiation-antenna core
   for (let i = 0; i < 3; i++) {
     const startAngle = (i * Math.PI * 2) / 3 - Math.PI / 2 - 0.38;
     const endAngle = startAngle + 0.76;
@@ -432,15 +436,14 @@ function drawStandbyEmblemCrt(
   ctx.font = 'bold 12px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = `rgba(57, 255, 122, ${0.88 * pulse})`;
-  ctx.fillText('КВ-84 · DHT-LINK', cx, cy + 80);
+  ctx.fillText('KV-84 · DHT-LINK', cx, cy + 80);
 
   ctx.font = '10px "JetBrains Mono", monospace';
   ctx.fillStyle = 'rgba(41, 255, 107, 0.58)';
-  ctx.fillText('НАТИСНІТЬ PTT ДЛЯ ВИХОДУ В ЕФІР', cx, cy + 96);
+  ctx.fillText('ENABLE CAM OR PRESS PTT', cx, cy + 96);
   ctx.restore();
 }
 
-/** Draws Fallout monochrome green voice-only CRT view when speaker has no camera */
 function drawVoiceOnlySpeakerCrt(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -457,7 +460,6 @@ function drawVoiceOnlySpeakerCrt(
   ctx.fillStyle = '#39ff7a';
   ctx.lineWidth = 2;
 
-  // Pulsing target box
   ctx.strokeRect(cx - 88, cy - 48, 176, 92);
 
   ctx.font = 'bold 20px "JetBrains Mono", monospace';
@@ -466,9 +468,8 @@ function drawVoiceOnlySpeakerCrt(
 
   ctx.font = '10px "JetBrains Mono", monospace';
   ctx.fillStyle = 'rgba(57, 255, 122, 0.75)';
-  ctx.fillText('АУДІО-ТРАНСЛЯЦІЯ (БЕЗ КАМЕРИ)', cx, cy + 8);
+  ctx.fillText('VOICE CARRIER (NO CAM)', cx, cy + 8);
 
-  // Live CRT phosphor oscilloscope trace
   ctx.beginPath();
   const amp = 6 + Math.max(0.15, level) * 18;
   for (let x = cx - 72; x <= cx + 72; x += 3) {

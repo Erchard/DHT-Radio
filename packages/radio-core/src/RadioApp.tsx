@@ -13,6 +13,7 @@ import {
   STEP_OPTIONS_KHZ,
 } from '@axycode/radio-types';
 import { AnalogSMeter } from './components/AnalogSMeter';
+import { ActiveCrtSpeaker, FalloutVideoCrt } from './components/FalloutVideoCrt';
 import { PotKnob, VfoDial } from './components/RotaryControls';
 import { NetworkModal, RustDesktopModal } from './components/UtilityModals';
 import { VfdDisplay } from './components/VfdDisplay';
@@ -44,6 +45,9 @@ export default function RadioApp({ runtime }: RadioAppProps) {
   const meshRef = useRef<DecentralizedRadioMesh | null>(null);
   const meterLevelRef = useRef<number>(0);
   const remoteStreamsRef = useRef<Map<string, MediaStream>>(new Map());
+  const remoteVideoStreamsRef = useRef<Map<string, MediaStream>>(new Map());
+  const localPreviewStreamRef = useRef<MediaStream | null>(null);
+  const localTxVideoStreamRef = useRef<MediaStream | null>(null);
 
   const [powered, setPowered] = useState(false);
   const [initialTune] = useState(() => generateRandomTune());
@@ -59,6 +63,9 @@ export default function RadioApp({ runtime }: RadioAppProps) {
   const [scanning, setScanning] = useState(false);
   const [monitorEnabled, setMonitorEnabled] = useState(false);
   const [rogerEnabled, setRogerEnabled] = useState(true);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [videoVersion, setVideoVersion] = useState(0);
   const [memWriteArmed, setMemWriteArmed] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
 
@@ -149,6 +156,61 @@ export default function RadioApp({ runtime }: RadioAppProps) {
     syncStreamsToFrequency(operators, bandId, freqKhz);
   }, [operators, bandId, freqKhz, syncStreamsToFrequency]);
 
+  // Active CRT feed: single speaker holding PTT, or self-view when nobody is pressing PTT
+  const activeCrtSpeaker = useMemo<ActiveCrtSpeaker | null>(() => {
+    void videoVersion;
+    if (!powered) return null;
+
+    if (transmitting) {
+      return {
+        id: operatorIdRef.current,
+        callsign: callsign.trim() || 'UR5ANON',
+        isLocal: true,
+        isSelfIdle: false,
+        freqKhz,
+        freqDeltaKhz: 0,
+        hasVideo: cameraEnabled && Boolean(localPreviewStreamRef.current),
+        stream: localPreviewStreamRef.current,
+      };
+    }
+
+    const remoteSpeaker = operatorsOnFreq.find((op) => op.transmitting);
+    if (remoteSpeaker) {
+      const mesh = meshRef.current;
+      const key = mesh ? mesh.getStreamKeyForOperator(remoteSpeaker) : '';
+      const vidStream =
+        (key ? remoteVideoStreamsRef.current.get(key) : undefined) ??
+        mesh?.getVideoStreamForOperator(remoteSpeaker) ??
+        null;
+      return {
+        id: remoteSpeaker.operatorId,
+        callsign: remoteSpeaker.callsign,
+        isLocal: false,
+        isSelfIdle: false,
+        freqKhz: remoteSpeaker.freqKhz,
+        freqDeltaKhz: remoteSpeaker.freqKhz - freqKhz,
+        hasVideo: remoteSpeaker.videoEnabled && Boolean(vidStream),
+        stream: vidStream,
+      };
+    }
+
+    // Nobody pressing PTT -> everyone sees themselves if their camera is enabled
+    if (cameraEnabled && localPreviewStreamRef.current) {
+      return {
+        id: operatorIdRef.current,
+        callsign: callsign.trim() || 'UR5ANON',
+        isLocal: true,
+        isSelfIdle: true,
+        freqKhz,
+        freqDeltaKhz: 0,
+        hasVideo: true,
+        stream: localPreviewStreamRef.current,
+      };
+    }
+
+    return null;
+  }, [powered, transmitting, callsign, freqKhz, cameraEnabled, operatorsOnFreq, videoVersion]);
+
   // Update mesh beacon when radio state changes
   useEffect(() => {
     meshRef.current?.updateLocalState({
@@ -157,8 +219,17 @@ export default function RadioApp({ runtime }: RadioAppProps) {
       freqKhz,
       mode,
       transmitting,
+      videoEnabled: cameraEnabled,
     });
-  }, [callsign, bandId, freqKhz, mode, transmitting]);
+  }, [callsign, bandId, freqKhz, mode, transmitting, cameraEnabled]);
+
+  // Gate outbound WebRTC video track strictly by PTT while keeping local preview live
+  useEffect(() => {
+    if (!localTxVideoStreamRef.current) return;
+    localTxVideoStreamRef.current.getVideoTracks().forEach((track) => {
+      track.enabled = transmitting && cameraEnabled;
+    });
+  }, [transmitting, cameraEnabled]);
 
   // Sync audio DSP parameters
   useEffect(() => {
@@ -181,17 +252,32 @@ export default function RadioApp({ runtime }: RadioAppProps) {
     audioRef.current?.setMonitor(monitorEnabled);
   }, [monitorEnabled]);
 
+  const stopLocalCameraTracks = useCallback(() => {
+    if (localPreviewStreamRef.current) {
+      localPreviewStreamRef.current.getTracks().forEach((t) => t.stop());
+      localPreviewStreamRef.current = null;
+    }
+    if (localTxVideoStreamRef.current) {
+      localTxVideoStreamRef.current.getTracks().forEach((t) => t.stop());
+      localTxVideoStreamRef.current = null;
+    }
+  }, []);
+
   // Power ON / OFF lifecycle
   const handleTogglePower = async () => {
     if (powered) {
       setScanning(false);
       setTxLocked(false);
       setTransmitting(false);
+      stopLocalCameraTracks();
+      setCameraEnabled(false);
+      setCameraError(null);
       meshRef.current?.stop();
       meshRef.current = null;
       await audioRef.current?.powerOff();
       audioRef.current = null;
       remoteStreamsRef.current.clear();
+      remoteVideoStreamsRef.current.clear();
       setRawOperators([]);
       setPowered(false);
       return;
@@ -215,6 +301,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
         freqKhz,
         mode,
         transmitting: false,
+        videoEnabled: false,
       },
       {
         onOperatorsChange: (ops) => setRawOperators(ops),
@@ -238,6 +325,27 @@ export default function RadioApp({ runtime }: RadioAppProps) {
             remoteStreamsRef.current.set(peerKey, stream);
           })();
         },
+        onVideoStreamChange: (peerKey, stream) => {
+          void (async () => {
+            if (!stream) {
+              remoteVideoStreamsRef.current.delete(peerKey);
+              setVideoVersion((v) => v + 1);
+              return;
+            }
+            const decision = await policyRef.current.mediaGate.allowRemoteStream({
+              operatorId: peerKey,
+              callsign: peerKey,
+              peerKey,
+            });
+            if (decision === 'deny') {
+              remoteVideoStreamsRef.current.delete(peerKey);
+              setVideoVersion((v) => v + 1);
+              return;
+            }
+            remoteVideoStreamsRef.current.set(peerKey, stream);
+            setVideoVersion((v) => v + 1);
+          })();
+        },
         onStatsChange: (stats) => setNetStats(stats),
       },
       meshConfig
@@ -248,13 +356,61 @@ export default function RadioApp({ runtime }: RadioAppProps) {
     setMicError(null);
   };
 
+  const handleToggleCamera = async () => {
+    if (!powered) return;
+    if (cameraEnabled) {
+      stopLocalCameraTracks();
+      meshRef.current?.attachOutboundVideoStream(null);
+      setCameraEnabled(false);
+      setCameraError(null);
+      setVideoVersion((v) => v + 1);
+      return;
+    }
+
+    const gate = await policyRef.current.mediaGate.allowTransmit();
+    if (gate === 'deny') {
+      setCameraError('Video blocked by station policy.');
+      return;
+    }
+
+    try {
+      const previewStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+          frameRate: { ideal: 15, max: 20 },
+        },
+        audio: false,
+      });
+      const previewTrack = previewStream.getVideoTracks()[0];
+      if (!previewTrack) {
+        previewStream.getTracks().forEach((t) => t.stop());
+        setCameraError('No video track available.');
+        return;
+      }
+      const txTrack = previewTrack.clone();
+      txTrack.enabled = transmitting;
+      const txStream = new MediaStream([txTrack]);
+
+      localPreviewStreamRef.current = previewStream;
+      localTxVideoStreamRef.current = txStream;
+      meshRef.current?.attachOutboundVideoStream(txStream);
+      setCameraEnabled(true);
+      setCameraError(null);
+      setVideoVersion((v) => v + 1);
+    } catch {
+      setCameraError('Camera access denied. Allow the camera in your browser.');
+    }
+  };
+
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      stopLocalCameraTracks();
       meshRef.current?.stop();
       audioRef.current?.powerOff().catch(() => {});
     };
-  }, []);
+  }, [stopLocalCameraTracks]);
 
   // Live S-Meter & Squelch evaluation loop
   useEffect(() => {
@@ -420,7 +576,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
   return (
     <div className="min-h-screen bg-[#0b0d10] text-zinc-200 flex flex-col items-center justify-center p-3 sm:p-6">
       {/* Top utility bar — stacks on mobile so CALLSIGN stays reachable */}
-      <header className="w-full max-w-5xl flex flex-col gap-2 mb-3 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <header className="w-full max-w-7xl flex flex-col gap-2 mb-3 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="flex items-center justify-between gap-3 sm:contents">
           <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0 min-w-0">
             <Radio className="w-4 h-4 text-amber-400 shrink-0" />
@@ -499,7 +655,7 @@ export default function RadioApp({ runtime }: RadioAppProps) {
       </header>
 
       {/* Main 1980s Transceiver Faceplate Chassis */}
-      <main className="w-full max-w-5xl chassis-brushed rounded-xl border border-[#323846] shadow-[0_24px_70px_rgba(0,0,0,0.85)] relative p-4 sm:p-6">
+      <main className="w-full max-w-7xl chassis-brushed rounded-xl border border-[#323846] shadow-[0_24px_70px_rgba(0,0,0,0.85)] relative p-4 sm:p-6">
         {/* Corner Rack Machine Screws */}
         {[
           'top-2.5 left-2.5',
@@ -677,23 +833,39 @@ export default function RadioApp({ runtime }: RadioAppProps) {
             </div>
           </section>
 
-          {/* RIGHT SECTION: VFD Display + VFO Dial + Band/Mode/Memory Matrix */}
+          {/* RIGHT SECTION: VFD Display + Fallout CRT + VFO Dial & Band/Mode/Memory Matrix */}
           <section className="lg:col-span-8 flex flex-col justify-between gap-5">
-            <VfdDisplay
-              powered={powered}
-              bandId={bandId}
-              freqKhz={freqKhz}
-              mode={mode}
-              stepKhz={stepKhz}
-              transmitting={transmitting}
-              scanning={scanning}
-              monitorEnabled={monitorEnabled}
-              rogerEnabled={rogerEnabled}
-              squelch={squelch}
-              operatorsInBand={operatorsInBand}
-              operatorsOnFreq={operatorsOnFreq}
-              onTuneToOperator={tuneToOperator}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+              <div className="md:col-span-7 flex flex-col">
+                <VfdDisplay
+                  powered={powered}
+                  bandId={bandId}
+                  freqKhz={freqKhz}
+                  mode={mode}
+                  stepKhz={stepKhz}
+                  transmitting={transmitting}
+                  scanning={scanning}
+                  monitorEnabled={monitorEnabled}
+                  rogerEnabled={rogerEnabled}
+                  squelch={squelch}
+                  operatorsInBand={operatorsInBand}
+                  operatorsOnFreq={operatorsOnFreq}
+                  onTuneToOperator={tuneToOperator}
+                />
+              </div>
+
+              <div className="md:col-span-5 flex flex-col">
+                <FalloutVideoCrt
+                  powered={powered}
+                  freqKhz={freqKhz}
+                  cameraEnabled={cameraEnabled}
+                  cameraError={cameraError}
+                  onToggleCamera={handleToggleCamera}
+                  activeSpeaker={activeCrtSpeaker}
+                  meterLevelRef={meterLevelRef}
+                />
+              </div>
+            </div>
 
             <div className="flex flex-col gap-3 bg-[#13161b]/70 rounded-lg border border-[#2a2f3a] p-4">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
