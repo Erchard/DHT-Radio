@@ -1,0 +1,5 @@
+# Public AXYGATE libp2p bootstrap (stable PeerId via VPS identity.key)
+/dns4/axygate.com/tcp/4001/p2p/12D3KooWNCSi6nPyy9VGHm47Bwb7JFzbqotGjweSfGzeuyVBgf5a
+/dns4/axygate.com/udp/4001/quic-v1/p2p/12D3KooWNCSi6nPyy9VGHm47Bwb7JFzbqotGjweSfGzeuyVBgf5a
+/ip4/79.132.140.96/tcp/4001/p2p/12D3KooWNCSi6nPyy9VGHm47Bwb7JFzbqotGjweSfGzeuyVBgf5a
+/ip4/79.132.140.96/udp/4001/quic-v1/p2p/12D3KooWNCSi6nPyy9VGHm47Bwb7JFzbqotGjweSfGzeuyVBgf5a

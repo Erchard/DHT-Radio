@@ -17,12 +17,12 @@ They must improve independently. HC requirements (accounts, SFU, floor control, 
 ## Decision
 
 1. **Free** keeps serverless discovery (Nostr / BroadcastChannel / Manual SDP / optional Rust DHT). No accounts, no LiveKit, no floor server, no payments.
-2. **Commercial RadioApp** is a separate moderated mesh (`COMMERCIAL_MESH_CONFIG`) with policy only in `apps/commercial`. Same faceplate/DSP core as Free; isolated appId/room.
+2. **Commercial RadioApp** shares the Free on-air mesh (`SHARED_MESH_CONFIG` / `kv84-dht-radio-v1`) and adds moderated policy only in `apps/commercial`. Same faceplate/DSP core as Free; product chrome differs, RF room does not.
 3. **HC** is server-authoritative: Go control plane + PostgreSQL + LiveKit SFU + WSS realtime. UI is `packages/hc-ui`, never `RadioApp`.
 4. Shared infrastructure is limited to TLS, nginx routing, CDN, and coturn (separate TURN realms/credentials preferred).
 5. Dependency firewall: `apps/free` and `packages/radio-*` must not import `apps/hc`, `services/*`, LiveKit admin SDKs, or HC moderation modules. Moderated policy stays in `apps/commercial` only.
 6. Auth cookies for HC use the `hc_` prefix and must not be required by Free or commercial RadioApp.
-7. Distinct mesh / media namespaces: Free Trystero `appId` stays `kv84-dht-radio-v1`; commercial uses `axycode-commercial-radio-v1`; HC uses LiveKit rooms keyed by Space UUID.
+7. Distinct media namespaces vs HC only: Free+Pro Trystero `appId` stays `kv84-dht-radio-v1` (shared); HC uses LiveKit rooms keyed by Space UUID.
 
 ## Consequences
 

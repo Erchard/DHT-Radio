@@ -1,0 +1,23 @@
+[Unit]
+Description=AXYGATE Nostr signaling relay (Trystero mesh)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arsen
+Group=arsen
+WorkingDirectory=/home/arsen/apps/DHT-Radio/services/nostr-relay
+Environment=NODE_ENV=production
+Environment=NOSTR_RELAY_HOST=127.0.0.1
+Environment=NOSTR_RELAY_PORT=7777
+ExecStart=/home/arsen/.nvm/versions/node/v22.23.5/bin/node src/index.js
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

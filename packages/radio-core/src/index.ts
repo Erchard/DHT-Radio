@@ -6,6 +6,7 @@ export type { LocalBeaconState } from './p2pRadio';
 export {
   COMMERCIAL_MESH_CONFIG,
   FREE_MESH_CONFIG,
+  SHARED_MESH_CONFIG,
   SHARED_ICE_SERVERS,
   SHARED_RELAY_URLS,
 } from './meshConfig';

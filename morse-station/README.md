@@ -10,7 +10,7 @@ client-side simulation. Stop/start it independently of the web UI — no client 
 - Joins the same room as browsers (`appId: kv84-dht-radio-v1` + `ether-global-mesh`)
 - Broadcasts as callsign **`AXYCW`** on band **`20m` / `USB`**
 - Picks a **random frequency inside 20m** on every service start (then stays there until restart)
-- Continuously streams Morse audio: **`AXYCODE ARSEN HUZHVA`**
+- Continuously streams Morse audio: **`AXYCODE AXYGATE`**
 - Uses the same ICE servers as the web client (including `axygate.com` STUN/TURN/TURNS)
 - Visible on the band spectrum for every online operator
 

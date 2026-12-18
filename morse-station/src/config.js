@@ -7,25 +7,11 @@ const BANDS = {
 
 const BAND_ORDER = ['40m', '20m', '11m', '2m'];
 
-function randomTune() {
-  // Keep CW beacon on 20m so SCAN / band strip discovery stays practical.
-  // Frequency within the band is randomized on each service start.
-  const bandId = process.env.STATION_BAND || '20m';
-  const band = BANDS[bandId] || BANDS['20m'];
-  const minStep = Math.ceil(band.minKhz / band.stepKhz);
-  const maxStep = Math.floor(band.maxKhz / band.stepKhz);
-  const freqKhz =
-    (minStep + Math.floor(Math.random() * (maxStep - minStep + 1))) * band.stepKhz;
-  return {
-    bandId: BANDS[bandId] ? bandId : '20m',
-    freqKhz,
-    mode: band.mode,
-  };
-}
-
+// Beacon defaults to a fixed calling frequency (14.200 MHz USB on 20m).
+// Set STATION_LOCK_TUNE=0 only if you intentionally want a random in-band QRG.
 const forceFixed =
-  process.env.STATION_LOCK_TUNE === '1' ||
-  process.env.STATION_LOCK_TUNE === 'true';
+  process.env.STATION_LOCK_TUNE !== '0' &&
+  process.env.STATION_LOCK_TUNE !== 'false';
 
 const tune = forceFixed
   ? {
@@ -33,7 +19,20 @@ const tune = forceFixed
       freqKhz: Number(process.env.STATION_FREQ_KHZ || 14200),
       mode: process.env.STATION_MODE || 'USB',
     }
-  : randomTune();
+  : (() => {
+      const bandId = process.env.STATION_BAND || '20m';
+      const band = BANDS[bandId] || BANDS['20m'];
+      const minStep = Math.ceil(band.minKhz / band.stepKhz);
+      const maxStep = Math.floor(band.maxKhz / band.stepKhz);
+      const freqKhz =
+        (minStep + Math.floor(Math.random() * (maxStep - minStep + 1))) *
+        band.stepKhz;
+      return {
+        bandId: BANDS[bandId] ? bandId : '20m',
+        freqKhz,
+        mode: band.mode,
+      };
+    })();
 
 export const config = {
   // Must match client mesh identity (currently shared with AI Studio build)
@@ -49,7 +48,7 @@ export const config = {
   freqKhz: tune.freqKhz,
   mode: process.env.STATION_MODE || tune.mode,
 
-  message: process.env.STATION_MESSAGE || 'AXYCODE ARSEN HUZHVA',
+  message: process.env.STATION_MESSAGE || 'AXYCODE AXYGATE',
 
   // Classic CW sidetone
   toneHz: Number(process.env.STATION_TONE_HZ || 700),
@@ -64,7 +63,7 @@ export const config = {
 
   relays: (
     process.env.STATION_RELAYS ||
-    'wss://relay.damus.io,wss://nos.lol,wss://relay.snort.social,wss://relay.primal.net'
+    'wss://axygate.com/nostr,wss://relay.damus.io,wss://nos.lol,wss://relay.snort.social,wss://relay.primal.net'
   )
     .split(',')
     .map((s) => s.trim())

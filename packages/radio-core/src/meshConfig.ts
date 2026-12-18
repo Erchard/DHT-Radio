@@ -1,4 +1,4 @@
-/** Injectable mesh / ICE settings — apps choose free vs commercial rooms. */
+/** Injectable mesh / ICE settings — Free and Pro share one on-air room. */
 export interface MeshConfig {
   appId: string;
   roomId: string;
@@ -25,13 +25,16 @@ export const SHARED_ICE_SERVERS: RTCIceServer[] = [
 ];
 
 export const SHARED_RELAY_URLS = [
+  // First-party signaling relay (fastest path when healthy).
+  'wss://axygate.com/nostr',
   'wss://relay.damus.io',
   'wss://nos.lol',
   'wss://relay.snort.social',
   'wss://relay.primal.net',
 ];
 
-export const FREE_MESH_CONFIG: MeshConfig = {
+/** One shared on-air mesh for Free + Pro (same room, same operators). */
+export const SHARED_MESH_CONFIG: MeshConfig = {
   appId: 'kv84-dht-radio-v1',
   roomId: 'ether-global-mesh',
   broadcastChannelName: 'axycode-dht-local-v1',
@@ -39,11 +42,7 @@ export const FREE_MESH_CONFIG: MeshConfig = {
   iceServers: SHARED_ICE_SERVERS,
 };
 
-/** Isolated commercial mesh — must never share appId/room with free. */
-export const COMMERCIAL_MESH_CONFIG: MeshConfig = {
-  appId: 'axycode-commercial-radio-v1',
-  roomId: 'commercial-moderated-mesh',
-  broadcastChannelName: 'axycode-commercial-local-v1',
-  relayUrls: SHARED_RELAY_URLS,
-  iceServers: SHARED_ICE_SERVERS,
-};
+export const FREE_MESH_CONFIG: MeshConfig = SHARED_MESH_CONFIG;
+
+/** Pro UI / policy overlay — same RF mesh as Free. */
+export const COMMERCIAL_MESH_CONFIG: MeshConfig = SHARED_MESH_CONFIG;

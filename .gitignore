@@ -13,6 +13,11 @@ services/core/hc.db
 apps/hc/.next/
 apps/hc/out/
 
+services/dht-bootstrap/target/
+services/dht-bootstrap/data/
+services/nostr-relay/node_modules/
+
+
 
 apps/hc/tsconfig.tsbuildinfo
 

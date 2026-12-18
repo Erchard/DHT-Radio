@@ -1,0 +1,16 @@
+{
+  "name": "@axycode/nostr-relay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Lightweight NIP-01 Nostr relay for AXYGATE mesh signaling (Trystero)",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}

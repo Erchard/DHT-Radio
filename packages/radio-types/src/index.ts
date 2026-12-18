@@ -122,14 +122,15 @@ export function generateDefaultCallsign(): string {
   return `${prefix}${s1}${s2}${s3}`;
 }
 
-/** Random band + in-band frequency for first-time VFO (not persisted). */
+/** Random in-band frequency on 20m for first-time VFO (not persisted). */
 export function generateRandomTune(): {
   bandId: BandId;
   freqKhz: number;
   mode: RadioMode;
   stepKhz: number;
 } {
-  const bandId = BAND_ORDER[Math.floor(Math.random() * BAND_ORDER.length)];
+  // New operators always land on 20m so SCAN / spectrum stay discoverable together.
+  const bandId: BandId = '20m';
   const band = BANDS[bandId];
   const step = band.defaultStepKhz;
   const minStep = Math.ceil(band.minKhz / step);

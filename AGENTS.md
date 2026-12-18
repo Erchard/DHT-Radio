@@ -49,7 +49,7 @@ This document provides complete architectural context, invariants, and extension
     - Synthesized hardware audio: `playTuningTick()`, `playRelayClick(txOn)`, `playRogerBeep()`.
     - `tickMeterAndSquelch(activeOperatorsOnFreq, anyRemoteTx)` computes live RMS for `AnalogSMeter` and controls `squelchGate`.
   - `packages/radio-core/src/p2pRadio.ts`: `DecentralizedRadioMesh` — mesh config injected via `MeshConfig` (`appId`, `roomId`, `broadcastChannelName`, ICE, relays).
-    1. **Nostr (`trystero` v0.27):** free uses `appId: 'kv84-dht-radio-v1'` + `ether-global-mesh`; commercial uses `axycode-commercial-radio-v1` + `commercial-moderated-mesh` (isolated).
+    1. **Nostr (`trystero` v0.27):** Free and Pro share one on-air mesh (`appId: 'kv84-dht-radio-v1'` + `ether-global-mesh`). Product differences are UI/policy only, not separate rooms.
        - Uses `room.makeAction('beacon')`, `room.makeAction('gossip')`, `room.addStream(...)`, `room.onPeerStream(...)`.
        - **Important `trystero` v0.27 API rule:** `action.send(data, { target: peerId })` expects a `SendOptions` object as its second parameter, NOT a bare string!
        - **ICE:** includes self-hosted `axygate.com` STUN/TURN/TURNS plus public STUN fallbacks (shared media infra only).
@@ -63,7 +63,7 @@ This document provides complete architectural context, invariants, and extension
 ### Morse beacon station (`/morse-station`)
 - Isolated Node package + Playwright Chromium headless peer.
 - systemd unit: `axycode-morse-station`.
-- Callsign `AXYCW`, message `AXYCODE ARSEN HUZHVA`, band fixed to **20m**, frequency randomized on each service start.
+- Callsign `AXYCW`, message `AXYCODE AXYGATE`, fixed calling frequency **20m 14200 USB** (14.200 MHz).
 - Must use the same Trystero `appId` / room / ICE servers as the web client.
 - Stop/start independently of the web UI (`systemctl stop|start axycode-morse-station`).
 

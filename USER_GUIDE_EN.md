@@ -157,7 +157,7 @@ If `Nostr Relays` shows `0/4` due to a strict firewall or offline intranet, you 
 1. Turn **`POWER ON`**.
 2. Switch to band **`20m`**.
 3. Open **`P2P Network`** and look for callsign **`AXYCW`**, or click **`SCAN`**.
-4. Click **`Tune`** / the spectrum blip. You must be within **±2.5 kHz** to hear the Morse stream (`AXYCODE ARSEN HUZHVA`).
+4. Click **`Tune`** / the spectrum blip. You must be within **±2.5 kHz** to hear the Morse stream (`AXYCODE AXYGATE`).
 5. Frequency is randomized inside 20m whenever the beacon service restarts on the server — always use SCAN / P2P Network rather than a fixed MHz memory.
 
 ### Case 8. No Voice Across Networks (Mobile / Strict Firewall)

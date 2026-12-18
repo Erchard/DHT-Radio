@@ -32,7 +32,7 @@ A desktop and web transceiver styled after 1980s amateur HF/VHF radios with **li
   - Automatic `SCAN` (stops when it finds an active operator).
   - 4 memory channels (`M1–M4`) persisted in `localStorage`.
 - **Always-on CW beacon (`morse-station/`):**
-  - Independent systemd service peer (callsign `AXYCW`) that Morse-keys `AXYCODE ARSEN HUZHVA`.
+  - Independent systemd service peer (callsign `AXYCW`) that Morse-keys `AXYCODE AXYGATE`.
   - Real mesh participant — not hardcoded into the web client; stop/start without rebuilding the UI.
 
 ---
@@ -105,7 +105,7 @@ sudo systemctl status coturn
 
 ### Mesh compatibility note
 
-Free mesh Trystero `appId` is **`kv84-dht-radio-v1`** (shared with legacy AI Studio). Pro uses a separate `axycode-commercial-radio-v1` room — the products do not see each other on the air.
+Free and Pro share one Trystero mesh: `appId` **`kv84-dht-radio-v1`** + room `ether-global-mesh`. Branding/policy differ; the on-air operator space is common.
 
 ---
 

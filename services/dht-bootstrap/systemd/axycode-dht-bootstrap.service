@@ -1,0 +1,22 @@
+[Unit]
+Description=AXYCODE libp2p DHT bootstrap node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arsen
+Group=arsen
+WorkingDirectory=/home/arsen/apps/DHT-Radio/services/dht-bootstrap
+Environment=DHT_PUBLIC_HOST=axygate.com
+Environment=DHT_LISTEN_PORT=4001
+Environment=DHT_IDENTITY_PATH=/home/arsen/apps/DHT-Radio/services/dht-bootstrap/data/identity.key
+ExecStart=/home/arsen/apps/DHT-Radio/services/dht-bootstrap/target/release/axycode-dht-bootstrap
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

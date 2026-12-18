@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface VfoDialProps {
   powered: boolean;
@@ -10,6 +11,7 @@ interface VfoDialProps {
 export const VfoDial: React.FC<VfoDialProps> = ({
   powered,
   freqKhz,
+  stepKhz,
   onStep,
 }) => {
   const dialRef = useRef<HTMLDivElement | null>(null);
@@ -159,6 +161,37 @@ export const VfoDial: React.FC<VfoDialProps> = ({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Precision +/- step buttons under dial */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={!powered}
+          onClick={() => {
+            setRotationDeg((p) => p - 14);
+            onStep(-1);
+          }}
+          className="keycap-btn px-3 py-1.5 rounded bg-[#22262f] hover:bg-[#2c313c] text-zinc-200 border border-[#363c48] text-xs font-mono flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          -{stepKhz} kHz
+        </button>
+        <span className="font-display text-[11px] tracking-wider text-zinc-400 px-1 whitespace-nowrap">
+          VFO DIAL
+        </span>
+        <button
+          type="button"
+          disabled={!powered}
+          onClick={() => {
+            setRotationDeg((p) => p + 14);
+            onStep(1);
+          }}
+          className="keycap-btn px-3 py-1.5 rounded bg-[#22262f] hover:bg-[#2c313c] text-zinc-200 border border-[#363c48] text-xs font-mono flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+        >
+          +{stepKhz} kHz
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
       </div>
     </div>
   );

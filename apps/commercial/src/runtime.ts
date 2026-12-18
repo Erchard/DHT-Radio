@@ -1,7 +1,7 @@
 import { COMMERCIAL_MESH_CONFIG, type ProductRuntime } from '@axycode/radio-core';
 import { createModeratedPolicy } from './moderatedPolicy';
 
-/** Commercial product at site root — isolated mesh + moderated policy. */
+/** Commercial product at site root — shared mesh + moderated policy overlay. */
 export const commercialRuntime: ProductRuntime = {
   productId: 'commercial',
   displayName: 'AXYGATE PTG',

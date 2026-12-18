@@ -1,0 +1,21 @@
+[package]
+name = "axycode-dht-bootstrap"
+version = "0.1.0"
+edition = "2021"
+description = "Public libp2p Kademlia/Gossipsub bootstrap node for AXYCODE DHT desktop mesh"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+futures = "0.3"
+libp2p = { version = "0.54", features = [
+  "tokio",
+  "kad",
+  "gossipsub",
+  "noise",
+  "yamux",
+  "tcp",
+  "quic",
+  "dns",
+  "identify",
+  "macros"
+] }

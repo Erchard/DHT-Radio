@@ -46,6 +46,24 @@ async fn dht_dial_multiaddr(
         .map_err(|e| e.to_string())
 }
 
+fn default_bootstrap_peers() -> Vec<String> {
+    if let Ok(raw) = std::env::var("DHT_BOOTSTRAP") {
+        return raw
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+    }
+    // Public AXYGATE libp2p bootstrap (TCP + QUIC). PeerId is stable via
+    // services/dht-bootstrap/data/identity.key on the VPS.
+    include_str!("../bootstrap_peers.txt")
+        .lines()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && !s.starts_with('#'))
+        .map(|s| s.to_string())
+        .collect()
+}
+
 fn main() {
     let (tx, rx) = mpsc::channel::<DhtCommand>(64);
 
@@ -53,8 +71,9 @@ fn main() {
         .manage(AppDhtState { tx })
         .setup(|app| {
             let handle = app.handle().clone();
+            let bootstrap = default_bootstrap_peers();
             tauri::async_runtime::spawn(async move {
-                let _ = run_dht_node(handle, rx, vec![]).await;
+                let _ = run_dht_node(handle, rx, bootstrap).await;
             });
             Ok(())
         })
